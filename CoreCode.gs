@@ -67,13 +67,30 @@ const cc = {
   runnersStartCOL: 3,     // Performance Output sheet start column
   runnersStartROW: 3,
   runnersSheetNAME: 'Runners',
+  meritFavEventRUNS: 50,  // threshhold for favoured Event venue for 2nd filtered trend chart
+  sinceYearCELL: "G1",    // Runners cell identifies the start year for 3rd focussed chart
+  meritNumRunsCELL: "H1", // threshhold of runners who merit a 3rd focussed trend chart
+  numRunsCELL: "F1",      // total number of events run on runner's Results sheet
   resultsTempAgeCatCELL: "G1",  // when DoB omitted initially, at least retain the Age Category temporarily
-  sinceYearCELL: "G1",    // Runners cell identifies the start year for 2nd detailed chart
-  meritNumRunsCELL: "H1", // threshhold of runners who merit a 2nd detailed trend chart
   resultTABLE: 'Event',   // First Header title in Results sheet
   eventHeaderCELL: "A2",  // Header row is below the Runner name title
-  firstResultCELL: "A3",  //  ...and at least one Result has been cleanly entered
-  trendsRecentROW: 24,    // row where recent Trends chart appears on runners' sheets (assumes default ends at 22)
+  dateHeaderCELL: "B2",   // Date of event (with hyperlink)
+  resHeadRANGE: "D2:F2",  // Format of headers consistent for all headers in main table (A1:L2) since Alternating colours
+  favHeadRANGE: "Q2:S2",  // Same format as main table for 3 columns only: event date, time duration & age grade header
+  favEventCELL: "O2",     // Favoured event venue on runner's result sheet
+  extEventCELL: "P2",     // 2nd favourite option
+  favEventRunsCELL: "Q1", // number of event runs 
+  favDateHeadCELL: "Q2",  // Same as main (unfiltered) Date header (B2)
+  timeHeaderCELL: "E2",   // Time duration runner took to run 5km (mm:ss)
+  aGradeHeaderCELL: "F2", // Age-independent, Age Grade %age (n.n%)
+  favTimeHeadCELL: "R2",  // Same as main (unfiltered) Time header (E2)
+  favAGradeHeadCELL: "S2",// Same as main (unfiltered) Age Grade header (F2)
+  firstResultCELL: "A3",  // Location of 1st Result
+  favFilterCELL: "Q3",    // Filtered favourite formulae
+  extEventsCOL: 16,       // Last column if no filter table in Q:S yet for runner
+  numFilterCOLS: 3,       // Need 3 columns (Q:S) for filtering favoured Venue
+  trendsVenueROW: 24,     // row where favoured event Trends chart appears on runners' sheets (assumes default ends at N22)
+  trendsRecentROW: 45,    // row where recent Trends chart appears on runners' sheets (assumes favoured event ends at N43)
   trendsCOL: 14,          // column where Trends charts appear on runners' sheets (col. N)
   trendsBORDER: 2,        // number of pixels around extra Trends chart
   offsetBORDER: 5,        // number pixels around Groups comparative charts
@@ -1513,15 +1530,14 @@ function GetPerformanceCharts(
 
 /**
  * Returns the number of runs completed by a runner
- * @param {string} runner ID
- * @return {number} of results
+ *    @param {string} runnerNameId
+ *  @return {number} of results
  */
 function GetNumRuns(
   runnerNameId='Alan_13')
 {
   const numRunsCOL = 13;  // column M of Runners sheet
-  let runnerIdx = Number(runnerNameId
-    .split("_")[1]);
+  let runnerIdx = Number(runnerNameId.split("_")[1]);
   let numRuns = cv.allRunnersSheet      //  assume current SS
     .getRange(cc.runnersStartROW+runnerIdx,numRunsCOL)
     .getValue();
@@ -1693,9 +1709,9 @@ function GetLastResultDate(runnerNameId) {
 
 /**
  * Core DoB Estimation Engine
- * @param {string} eventDateStr - The raw date of the event row
- * @param {string} categoryStr - The age category from that same row (e.g., 'SM20-24')
- * @returns {Date} - Calculated Date object set to the 1st of the estimated birth month
+ *    @param {string} eventDateStr - The raw date of the event row
+ *    @param {string} categoryStr - The age category from that same row (e.g., 'SM20-24')
+ *  @returns {Date} - Calculated Date object set to the 1st of the estimated birth month
  */
 function GetEstimatedDoB(eventDateStr, categoryStr) {
   const eventDate = new Date(eventDateStr);
@@ -1793,30 +1809,101 @@ async function EstimateDoBs() {
   }
 }
 
-function CloneTrendsChart(runnerNameId,numRuns,runnerResultsSheet,
-  trendCharts,sinceYear)
+function CreateFilteredFavVenueChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts,placeRow)
 {
-  const yearYY = String(sinceYear).slice(-2);   // dates held as strings
+  if (runnerResultsSheet.getMaxColumns() == cc.extEventsCOL) {
+    runnerResultsSheet.insertColumnsAfter(cc.extEventsCOL,cc.numFilterCOLS);
+  }
+  runnerResultsSheet.getRange(cc.resHeadRANGE).copyTo(runnerResultsSheet.getRange(cc.favHeadRANGE),{ formatOnly: true });
+  runnerResultsSheet.getRange(cc.favDateHeadCELL).setFormula('='+cc.dateHeaderCELL);              // Inherited headers in Q2:S2
+  runnerResultsSheet.setColumnWidth(runnerResultsSheet.getRange(cc.favDateHeadCELL).getColumn(),  // ...with same column widths also
+    runnerResultsSheet.getColumnWidth(runnerResultsSheet.getRange(cc.dateHeaderCELL).getColumn()) //    for Date,
+  );
+  runnerResultsSheet.getRange(cc.favTimeHeadCELL).setFormula('='+cc.timeHeaderCELL);
+  runnerResultsSheet.setColumnWidth(runnerResultsSheet.getRange(cc.favTimeHeadCELL).getColumn(),
+    runnerResultsSheet.getColumnWidth(runnerResultsSheet.getRange(cc.timeHeaderCELL).getColumn()) //    for Time, and
+  );
+  runnerResultsSheet.getRange(cc.favAGradeHeadCELL).setFormula('='+cc.aGradeHeaderCELL);
+  runnerResultsSheet.setColumnWidth(runnerResultsSheet.getRange(cc.favAGradeHeadCELL).getColumn(),
+    runnerResultsSheet.getColumnWidth(runnerResultsSheet.getRange(cc.aGradeHeaderCELL).getColumn()) //  and Age Grade
+  );
+  const favVENUE = runnerResultsSheet.getRange(cc.favEventCELL).getValue();
+  const filterFORMULA = '=FILTER({B3:B,E3:E,F3:F},A3:A='+cc.favEventCELL+')';  // event matches venue in O2 
+  // runnerResultsSheet.getRange(3,17,Math.max(1,runnerResultsSheet.getLastRow()-2),3).clearContent();
+  runnerResultsSheet.getRange(cc.favFilterCELL).setFormula(filterFORMULA); // in Q3
+  const numFilterRunsFORMULA = '=COUNTA(Q3:Q)';
+  runnerResultsSheet.getRange(cc.favEventRunsCELL).setFormula(numFilterRunsFORMULA);
+  runnerResultsSheet.getRange("Q2:S").setHorizontalAlignment('center');
+  runnerResultsSheet.getRange("Q3:Q").setNumberFormat("dd-MMM-yy"); // Date is international (as a string)
+  runnerResultsSheet.getRange("R3:R").setNumberFormat("[mm]:ss");   // Time is duration: allow >1 hour - e.g. 65:07
+  runnerResultsSheet.getRange("S3:S").setNumberFormat("0.0%");      // Age Grade is %age: e.g. 0.7234 = 72.34% => 72.3%
+  SpreadsheetApp.flush();   // ensure filter has taken effect before proceeding... 
+  let numFilterRuns = runnerResultsSheet.getRange(cc.favEventRunsCELL).getValue();
+  if (numFilterRuns == numRuns) {
+    Logger.log("WARNING: Skipping filtered results chart on runner's results sheet, " + runnerNameId + 
+      " because all of their " + numRuns + " runs were at the same venue ("+favVENUE+")");
+    // Optional: remove the newly added columns if the table isn't needed without the chart
+    runnerResultsSheet.deleteColumns(cc.extEventsCOL+1, cc.numFilterCOLS);
+    return;
+  };
+  let timeLabel = runnerResultsSheet.getRange(cc.favTimeHeadCELL).getValue();     // Time (as original)
+  let ageLabel = runnerResultsSheet.getRange(cc.favAGradeHeadCELL).getValue();    // Age Grade (as original)  
+  let defaultChart = trendCharts[0];                           // inherit dimensions and x-axes only
+  let defaultOptions = defaultChart.getOptions();
+  let inheritedVAxes = defaultOptions.get('vAxes');
+  let newChartBuilder = runnerResultsSheet.newChart()
+    .addRange(runnerResultsSheet.getRange("Q2:S"))
+    .setNumHeaders(1)
+    .setChartType(Charts.ChartType.LINE)
+    .setOption('title', 'Run times and age-grades (at '+favVENUE+')')
+    .setOption('useFirstColumnAsDomain', true)
+    .setOption('series', {
+      0:  { type: 'line',
+            color: '#38761d',   // dark green 2
+            targetAxisIndex: 0
+          },
+      1:  { type: 'line',
+            color: '#0000FF',   // blue
+            targetAxisIndex: 1
+          }
+    })
+    .setOption('trendlines', {
+      0:  { type: 'linear', lineWidth: 2, color: '#38761d', opacity: 0.4 },
+      1:  { type: 'linear', lineWidth: 2, color: '#0000FF', opacity: 0.4 }
+    })
+    .setOption('vAxes', inheritedVAxes)
+    .setOption('height',defaultChart.getOptions().get('height'))
+    .setOption('width',defaultChart.getOptions().get('width'))
+    .setPosition(placeRow,cc.trendsCOL,cc.trendsBORDER,cc.trendsBORDER) // N24
+    .build();
+  runnerResultsSheet.insertChart(newChartBuilder);
+  Logger.log("INFO: Successfully added trends chart on runner's results sheet, "+runnerNameId+
+    " ("+numRuns+") filtered by their favoured event venue at "+favVENUE);
+}
+
+function CloneSinceYearChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts,sinceYear,placeRow)
+{
+  let resultsLastRow = runnerResultsSheet.getLastRow();
   let resultsDates = runnerResultsSheet
     .getRange(cc.resultsDateCOLUMN+cc.resultsStartROW+":"+
-      cc.resultsDateCOLUMN+runnerResultsSheet.getLastRow())
+      cc.resultsDateCOLUMN+resultsLastRow)
     .getValues();
   let pivotRow = 0;
-  for (let i=0; i<resultsDates.length; i++) {
-    let dateString = resultsDates[i][0];
-    if (dateString.endsWith("-" + yearYY)) {
-      pivotRow = i + cc.resultsStartROW;
-      break;
-    }
+  for (let i = 0; i < resultsDates.length; i++) {
+    let dateString = resultsDates[i][0];  // dates are hyperlinked strings (dd-MMM-yy); not real dates! 
+    let cellYear = Number("20" + dateString.slice(-2));
+    if (cellYear < sinceYear) continue;   // assume sinceYear is within past two years (although configurable in Runners!G1)... 
+    pivotRow = i + cc.resultsStartROW;    // ...such that if chart merited (for 100+ weekly runs?), expect always some stripped
+    break;
   }
   if (pivotRow === 0) {
-    Logger.log("WARNING: No "+sinceYear+" results rows found on runner's results sheet, "+runnerNameId+
+    Logger.log("WARNING: No results since start of "+sinceYear+" were found on runner's results sheet, "+runnerNameId+
       " ("+numRuns+")");
     return;
   }
-  let existingChart = trendCharts[0];  // clone existing trend chart
-  let oldRanges = existingChart.getRanges();
-  let newChartBuilder = existingChart.modify();
+  let defaultChart = trendCharts[0];  // clone original trend chart from template (Joe_90)
+  let oldRanges = defaultChart.getRanges();
+  let newChartBuilder = defaultChart.modify();
   newChartBuilder.clearRanges();
   oldRanges.forEach(range => {
     const a1 = range.getA1Notation();
@@ -1824,53 +1911,119 @@ function CloneTrendsChart(runnerNameId,numRuns,runnerResultsSheet,
     const cols = columnPart.split(':');
     let targetA1 = cols[0] + pivotRow;
     if (cols[1]) {
-      targetA1 += ":" + cols[1] + range.getLastRow(); 
+      targetA1 += ":" + cols[1]; // Open-ended so later results auto-included
     }
     newChartBuilder.addRange(runnerResultsSheet.getRange(targetA1));
   });
+  let timeLabel = runnerResultsSheet.getRange(cc.timeHeaderCELL).getValue();     // Time (as original)
+  let ageLabel = runnerResultsSheet.getRange(cc.aGradeHeaderCELL).getValue();    // Age Grade (as original)
   let finalChart = newChartBuilder  // render new detailed trend chart
     .setOption('title', 'Run times and age-grades (since '+sinceYear+')')
-    .setPosition(cc.trendsRecentROW,cc.trendsCOL,cc.trendsBORDER,cc.trendsBORDER) // Row 24, Col N (14)
+    .setNumHeaders(0)
+    .setOption('series', {
+        0: { labelInLegend: timeLabel },
+        1: { labelInLegend: ageLabel }
+      })
+    .setPosition(placeRow,cc.trendsCOL,cc.trendsBORDER,cc.trendsBORDER) // Row 45, Col N (14)
     .build();
   runnerResultsSheet.insertChart(finalChart);
-  Logger.log("INFO: Successfully merited trends chart on runner's results sheet, "+runnerNameId+
-    " ("+numRuns+") for detail since "+sinceYear);
+  Logger.log("INFO: Successfully cloned original trends chart on runner's results sheet, "+runnerNameId+
+    " ("+numRuns+") with detail since "+sinceYear);
 }
 
-function MeritDetailedTrendsChart() {
+/**
+ * Ensures a runner's results sheet has any merited supplementary trend charts
+ * (favored venue and/or recent-form) placed below the default template chart,
+ * skipping creation if a chart already exists at the target anchor row.
+ *    @param {string} [runnerNameId="Dave_14"] - Sheet name in `<firstName>_<index>` format.
+ *    @param {number} [meritFavEventNumRuns=50] - Minimum total runs required to merit the favored-venue chart.
+ *    @param {number} [meritFocusNumRuns=100] - Minimum total runs required to merit the recent-form ("since year") chart.
+ *    @param {number} [sinceFocusYear=2025] - Four-digit cutoff year for the recent-form chart slice.
+ *  indicated such on each chart created
+ */
+function SatisfyExtraChartsForRunner(
+    runnerNameId="Dave_14",
+    meritFavEventNumRuns=50,
+    meritFocusNumRuns=100,
+    sinceFocusYear=2025)
+{
+  let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // always exists
+  let numRuns = runnerResultsSheet.getRange(cc.numRunsCELL).getValue();   // equiv to .getLastRow-2
+  if (numRuns < meritFavEventNumRuns)
+    return;   // No extra filtered/focussed charts expected if not yet minimum threshhold # of runs (e.g. 50)
+  let hasFavChart = hasSinceChart = false;
+  let trendCharts = runnerResultsSheet.getCharts();
+  trendCharts.forEach(chart => {
+    let chartRow = chart.getContainerInfo().getAnchorRow();
+    if (chartRow === cc.trendsVenueROW) hasFavChart = true;    // e.g. 24
+    if (chartRow === cc.trendsRecentROW) hasSinceChart = true; // e.g. 45
+  });
+  if (!hasFavChart) // initially, MUST ensure O2 on sheet has a venue (fixed/formula)
+    CreateFilteredFavVenueChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts,cc.trendsVenueROW);
+  if (numRuns < meritFocusNumRuns)
+    return;   // No extra focussed chart expected if not yet reached configurable threshhold # of runs (e.g. 100/150)
+  if (!hasSinceChart)
+    CloneSinceYearChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts,sinceFocusYear,cc.trendsRecentROW);
+}
+
+/**
+ * Short-life upgrade to a runner's spreadsheet to align with revised template (Joe_90)...
+ *  ...primarily supports choice of favoured event (most popular) 
+ *    @param {string} runnerNameId - <first name>_<index> (default test: Dave_14)
+ *  indicates success on completion
+ */
+function UpgradeResultsSheetForRunner(runnerNameId="Dave_14") {
+  let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // must always exist
+  const parkrunCELL = "O1";
+  const parkrun5kFORMULA = '=HYPERLINK("https://www.parkrun.org.uk/parkrunner/"&N1&"/5k")';
+  runnerResultsSheet.getRange(parkrunCELL).setValue(parkrun5kFORMULA);
+  const percent1stsFORMAT = "0.0%";
+  const percents1stAgeCELL = "K1";
+  runnerResultsSheet.getRange(percents1stAgeCELL).setNumberFormat(percent1stsFORMAT);
+  const favFORMULA = "=INDEX(A3:A,MODE(MATCH(A3:A,A3:A,0)))";
+  runnerResultsSheet.getRange(cc.favEventCELL).setValue(favFORMULA);  // in O2
+  const favEventCOL = 15;   // column O
+  const favEventWIDTH = 400;
+  runnerResultsSheet.setColumnWidth(favEventCOL,favEventWIDTH);
+  const extEventCOL = 16;   // column P
+  const extEventWIDTH = 325;
+  runnerResultsSheet.setColumnWidth(extEventCOL,extEventWIDTH);
+  runnerResultsSheet.getRange("N2:P2")
+    .setFontColor(null)  // ensure favoured venue event is visible
+    .setFontWeight(null)
+    .setVerticalAlignment('middle')
+    .setHorizontalAlignment('left')
+    .setFontSize(10);
+  Logger.log("INFO: Upgraded runner's results sheet, "+runnerNameId+' (ready for favourite venue chart)');
+}
+
+function RemoveExtraChartsForRunner(runnerNameId="Dave_14") {
+  let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // always exists
+  var removeCharts = runnerResultsSheet.getCharts().length-1;
+  if (removeCharts > 0) {
+    while (runnerResultsSheet.getCharts().length > 1) // retain default chart on runner's results sheet (as per template)
+      runnerResultsSheet.removeChart(runnerResultsSheet.getCharts()[1]); // remove each extra chart (excl. default)
+    Logger.log("INFO: Removed "+removeCharts+" extra trends chart from runner's results sheet, "+runnerNameId);
+  }
+}
+
+function MeritExtraTrendsCharts(resetAll=true,startRunnerId=13) {   // reset ALL formulae & charts as upgrade with true
+// function MeritExtraTrendsCharts(resetAll=true,startRunnerId=0) {   // Perhaps add dialogue for flexibility?
+  const meritFocusNumRUNS = cv.allRunnersSheet.getRange(cc.meritNumRunsCELL).getValue();
+  const sinceFocusYEAR = cv.allRunnersSheet.getRange(cc.sinceYearCELL).getValue();
+  PauseCalcsOnGenerate();   // halt calcs for large clubs to ensure all are checked
   let runnersNames = cv.allRunnersSheet
     .getRange(cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN)
     .getValues().map(x => x[0]).filter(String);
-  let numRunsRange = cc.runnersNumRunsCOLUMN+cc.runnersStartROW+":"
-    +cc.runnersNumRunsCOLUMN;
-  let runnersNumRuns = cv.allRunnersSheet
-    .getRange(numRunsRange)
-    .getValues().map(x => x[0]);
-  const meritNumRUNS = cv.allRunnersSheet
-    .getRange(cc.meritNumRunsCELL)
-    .getValue();
-  const sinceYEAR = cv.allRunnersSheet
-    .getRange(cc.sinceYearCELL)
-    .getValue();
-  PauseCalcsOnGenerate();   // halt calcs for large clubs to ensure all are checked
   for (var [runnerIndex,runnerName] of runnersNames.entries()) {
-    let numRuns = runnersNumRuns[runnerIndex];
-    if ( numRuns < meritNumRUNS) continue;   // not reached threshhold (100/150)
+    if (runnerIndex < startRunnerId)
+      continue;   // different start may be required if unable to complete all within 6 minutes!
     let runnerNameId = runnerName+'_'+runnerIndex;
-    let runnerResultsSheet = cv.activeSpreadsheet
-      .getSheetByName(runnerNameId);
-    let trendCharts = runnerResultsSheet.getCharts();
-    if (trendCharts.length >= 2) {
-      Logger.log("INFO: Additional detailed trends chart already exists on runner's results sheet, "+runnerNameId+
-        " ("+numRuns+")");
-      continue;
-    } else if (trendCharts.length == 0) {
-      Logger.log("ERROR: Missing trend chart on runner's results sheet, "+runnerNameId+
-        " ("+numRuns+")");
-      continue; 
+    if (resetAll) {   // independently remove all if startRunnerId > 250 (for example)
+      UpgradeResultsSheetForRunner(runnerNameId);    // to transition all sheets (one-off)
+      RemoveExtraChartsForRunner(runnerNameId);
     }
-    CloneTrendsChart(runnerNameId,numRuns,runnerResultsSheet,
-      trendCharts,sinceYEAR);
+    SatisfyExtraChartsForRunner(runnerNameId,cc.meritFavEventRUNS,meritFocusNumRUNS,sinceFocusYEAR);
   }
   ResumeCalcsOnGenerate();  // assuming no timeout (otherwise click on Runners!P1)
 }
