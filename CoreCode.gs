@@ -1619,7 +1619,7 @@ function GetMyTrendsCharts(   // has 6 columns
 {
   let runnerTrendCharts = {};
   var trendsTable = [["Trends","=Overview!B$3","","","",""]];    // SS Id to span 2 cells propagated into table
-  trendsTable.push(["Runner Id","SS Id","Results Gid","Runs","Charts","Shared"]);
+  trendsTable.push(["Runner Id","SS Id","Results Gid","#","Charts","Shared"]);
   const runnersRANGE = cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN;
   let runnersNames = cv.allRunnersSheet.getRange(runnersRANGE)
     .getValues()
