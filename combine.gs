@@ -1,7 +1,7 @@
 // Combined menu settings for:
-//    local functions (Ctrl+Alt+Shift+2) and (Ctrl+Alt+Shift+4..6)
-//    GCR functions (Ctrl+Alt+Shift+0..1), (Ctrl+Alt+Shift+0..3) and (Ctrl+Alt+Shift+7..9)
-// ...although DeleteExistingMember does not require exported GCR functions
+//    Core functions (Ctrl+Alt+Shift+2) and (Ctrl+Alt+Shift+4..6)
+//    Tunnel functions (Ctrl+Alt+Shift+0..1), (Ctrl+Alt+Shift+3) and (Ctrl+Alt+Shift+7..9)
+// ...although DeleteExistingMember does not require exported Tunnel functions
 
 /**
  * Sets up the Parkruns menu on opening the spreadsheet.
