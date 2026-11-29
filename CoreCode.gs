@@ -1464,7 +1464,7 @@ function GetOverview() {
  *    @param {string} runnerNameId - optional <first name>_<index>, e.g. Alan_13
  *  returns {Array of key pairs} selectPerfCharts - perf. charts of those with runner, otherwise all are options 
  */
-function GetPerformanceCharts(
+function GetPerformanceCharts(    // has 8 columns
   perfSheetNames = ['Age Groups','Leagues','Families','Gender'],
   runnerNameId)
   // runnerNameId ='Alan_13')   // for testing
@@ -1613,13 +1613,13 @@ function PrepareAppSheets() {
  *    @param {string} runnerNameId - <first name>_<index> (default test: Alan_2)
  *  returns {Array of key pairs} selectPerfCharts - perf. charts of those with runner, otherwise all are options 
  */
-function GetMyTrendsCharts(
+function GetMyTrendsCharts(   // has 6 columns
   runnerNameId)
   // runnerNameId ='Alan_13')   // for testing
 {
   let runnerTrendCharts = {};
-  var trendsTable = [["Trends","=Overview!B$3","","",""]];    // SS Id to span 2 cells propagated into table
-  trendsTable.push(["Runner Id","SS Id","Results Gid","#","Shared"]);
+  var trendsTable = [["Trends","=Overview!B$3","","","",""]];    // SS Id to span 2 cells propagated into table
+  trendsTable.push(["Runner Id","SS Id","Results Gid","Runs","Charts","Shared"]);
   const runnersRANGE = cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN;
   let runnersNames = cv.allRunnersSheet.getRange(runnersRANGE)
     .getValues()
@@ -1633,21 +1633,22 @@ function GetMyTrendsCharts(
       let runnerNumRuns = GetNumRuns(runnerId);
       let runnerResultsSheetId = runnerResultsSheet.getSheetId();
       let runnerResultsCharts = runnerResultsSheet.getCharts();
+      let runnerNumCharts = runnerResultsSheet.getCharts().length;
       // runnerResultsCharts.forEach(trendChart => {
       for (let trendChart of runnerResultsCharts) {
-        let chartId = trendChart.getChartId();    // only one, but potentially more
+        let chartId = trendChart.getChartId();    // minimum is 1, but potentially more
         let chartTitle = trendChart.getOptions().get('title');
         let resultsRange = trendChart.getRanges()[0];
         let chartRange = GetChartRange(resultsRange,1,cc.trendColOFFSET,19,2) // approx 20 rows in height
           .getA1Notation();
-        if (runnerNameId)    // filter by runner
+        if (runnerNameId)    // filter by runner (if specified)
           runnerTrendCharts[chartId] = {
             title: chartTitle,
             sheet: runnerId,
             sheetId: runnerResultsSheetId,
             range: chartRange};
         else {  // file all for import
-          trendsTable.push([runnerId,"=B$1",runnerResultsSheetId,runnerNumRuns,runnerShared]);
+          trendsTable.push([runnerId,"=B$1",runnerResultsSheetId,runnerNumRuns,runnerNumCharts,runnerShared]);
         }
         break;  // first will suffice; others assumed aligned below
       }
@@ -1663,7 +1664,7 @@ function GetMyTrendsCharts(
     Logger.log(csv);
     trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
     // trendsSheet.clear();  // if required, may already exist in template and pre-formatted; otherwise dynamic
-    // let titleRange = trendsSheet.getRange(1,1,1,5);    // table header (below title) has 5 columns
+    // let titleRange = trendsSheet.getRange(1,1,1,6);    // table header (below title) has 6 columns
     trendsSheet.getRange(1,1,trendsTable.length,trendsTable[0].length)
       .setValues(trendsTable);
   }
