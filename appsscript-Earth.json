@@ -1,0 +1,51 @@
+{
+  "timeZone": "Europe/Paris",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "dependencies": {},
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/script.container.ui",
+    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
+  "sheets": {
+    "macros": [
+      {
+        "menuName": "Generate charts from Groups (all at once)",
+        "functionName": "GenerateChartsFromGroups"
+      },
+      {
+        "menuName": "Generate Age Group charts",
+        "functionName": "GenerateAgeGroupsBlockCharts"
+      },
+      {
+        "menuName": "Generate League Group charts",
+        "functionName": "GenerateLeaguesBlockCharts"
+      },
+      {
+        "menuName": "Generate Gender Group charts",
+        "functionName": "GenerateGenderBlockCharts"
+      },
+      {
+        "menuName": "Generate Family Group charts",
+        "functionName": "GenerateFamiliesBlockCharts"
+      },
+      {
+        "menuName": "Extract for App",
+        "functionName": "PrepareAppSheets"
+      },
+      {
+        "menuName": "Merit extra trends charts?",
+        "functionName": "MeritExtraTrendsCharts"
+      },
+      {
+        "menuName": "Estimate DoBs for unknowns",
+        "functionName": "EstimateDoBs"
+      }
+    ]
+  }
+}
