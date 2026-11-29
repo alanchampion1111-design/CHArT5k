@@ -48,8 +48,8 @@
         "functionName": "PrepareAppSheets"
       },
       {
-        "menuName": "Merit detailed trends charts?",
-        "functionName": "MeritDetailedTrendsChart"
+        "menuName": "Merit extra trends charts?",
+        "functionName": "MeritExtraTrendsCharts"
       },
       {
         "menuName": "Estimate DoBs for unknowns",
