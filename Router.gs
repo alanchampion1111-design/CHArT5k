@@ -56,8 +56,8 @@ function PrepareAppSheets() {                // Scheduled trigger to export extr
 }
 
 // 1c. Extra Macro entry points
-function MeritDetailedTrendsChart() {        // Executed whenever a runner exceeds 100/150 runs
-  CHArT5kPlanet.MeritDetailedTrendsChart();
+function MeritExtraTrendsCharts() {        // Executed whenever a runner exceeds 50/100/150 runs
+  CHArT5kPlanet.MeritExtraTrendsCharts();
 }
 function EstimateDoBs() {                    // Complement to default (unknown) DoBs on fast ramp-up of new Group 
   CHArT5kPlanet.EstimateDoBs();
