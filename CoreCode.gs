@@ -81,6 +81,7 @@ const cc = {
   favDateRANGE: "Q3:Q",   // Date column data range in filtered table
   favTimeRANGE: "R3:R",   // Time column data range in filtered table
   favAGradeRANGE: "S3:S", // Age Grade column data range in filtered table
+  favResultRANGE: "Q3:S", // Filtered table excl. header (reset)
   eventRANGE: "A3:A",     // Event column data range in runner's results table
   favEventCELL: "O2",     // Favoured event venue on runner's result sheet
   extEventCELL: "P2",     // 2nd favourite option
@@ -1749,7 +1750,7 @@ function GetEstimatedDoB(eventDateStr, categoryStr) {
   let estimatedDoB = new Date(eventDate.getTime());   // wind back the clock
   estimatedDoB.setMonth(eventDate.getMonth() - Math.round(ageOffset * 12));
   estimatedDoB.setDate(1);   // assume estimated DoB is 1st of month
-  return estimatedDoB.toDateString();   // date string like human entry, dd-Mmm-yyy
+  return estimatedDoB.toDateString();   // date string like human entry, dd-MMM-yyy
 }
 
 // WARNING: An equivalent function (different globals) exists in GCRCode.gs (for RecalibrateRunnerDoB)
@@ -1857,6 +1858,9 @@ function CloneFavVenueChart(runnerNameId, runnerResultsSheet, numRuns, trendChar
   const numFilterRunsFORMULA = '=COUNTA('+cc.favDateRANGE+')';
   runnerResultsSheet.getRange(cc.favEventRunsCELL).setFormula(numFilterRunsFORMULA);
   runnerResultsSheet.getRange(cc.favFilterRANGE).setHorizontalAlignment('center');
+  runnerResultsSheet.getRange(cc.favResultRANGE)  // reset text in table below header
+    .setFontColor(null)     // Ensure filtered results are visible - not white text (as in header above)
+    .setFontWeight('normal');   // ...nor bold (ditto)
   runnerResultsSheet.getRange(cc.favDateRANGE).setNumberFormat("dd-MMM-yy"); // Date is international (as a string)
   runnerResultsSheet.getRange(cc.favTimeRANGE).setNumberFormat("[mm]:ss");   // Time is duration: allow >1 hour - e.g. 65:07
   runnerResultsSheet.getRange(cc.favAGradeRANGE).setNumberFormat("0.0%");      // Age Grade is %age: e.g. 0.7234 = 72.34% => 72.3%
@@ -1865,8 +1869,7 @@ function CloneFavVenueChart(runnerNameId, runnerResultsSheet, numRuns, trendChar
   if (numFilterRuns == numRuns) {
     Logger.log("WARNING: Omitting filtered results chart on runner's results sheet, " + runnerNameId + 
       " because all of their " + numRuns + " runs were at the same venue ("+favVENUE+")");
-    // Optional: remove the newly added columns if the table isn't needed without the chart
-    runnerResultsSheet.deleteColumns(cc.extEventsCOL+1,cc.numFilterCOLS);
+    runnerResultsSheet.deleteColumns(cc.extEventsCOL+1,cc.numFilterCOLS);   // discard filter table
     return;
   };
   let timeLabel = runnerResultsSheet.getRange(cc.favTimeHeadCELL).getValue();   // Time (as original)
