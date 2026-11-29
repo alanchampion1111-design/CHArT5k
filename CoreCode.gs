@@ -51,6 +51,7 @@ const cc = {
   pasteCOL: 1,            // Paste Event result starting in 1st column (A)
   runnersNameCOLUMN: "A",     // Runners name in column A 
   runnersSurnameCOLUMN: "B",  // Runners surname in column B
+  emailCOL: 4,                // Runners email access per runner in column D
   runnersDoBCOLUMN: "E",      // Runners DoB in column E
   hasPosnsCOLUMN: "L",        // ...has Positions up-to-date (I3:I) based on genderPosnCOL
   runnersNumRunsCOLUMN: "M",  // Runners number of runs in column M
@@ -1409,7 +1410,7 @@ function IsTriggerType(
 }
 
 /**
- * This updates the Oveview sheet content after extracting the owner, spreadsheet Id and results sheet gids
+ * This updates the Overview sheet content after extracting the owner, spreadsheet Id and results sheet gids
  */
 function GetOverview() {
   var overviewTable=[["Overview","Value"]];
@@ -1475,7 +1476,7 @@ function GetPerformanceCharts(    // has 8 columns
   perfSheetNames.forEach(perfSheetName => {
     let perfSheet = cv.activeSpreadsheet.getSheetByName(perfSheetName);
     if (perfSheet) {
-      perfSheetId = perfSheet.getSheetId();
+      let perfSheetId = perfSheet.getSheetId();
       let perfCharts = perfSheet.getCharts();
       perfCharts.forEach(perfChart => {
         let chartId = perfChart.getChartId();
@@ -1493,9 +1494,6 @@ function GetPerformanceCharts(    // has 8 columns
           if(runnersNames.some(indexedName => String(indexedName).includes(runnerNameId))   // select if any match indexed name
               || runnersNames.some((strippedName,i) => i % 2 === 1   // otherwise, index preserved and precedes name entry 
               && runnerNameId === strippedName+'_'+runnersNames[i-1])) {
-            let resultsSheetId = cv.activeSpreadsheet
-              .getSheetByName(runnerNameId)
-              .getSheetId();
             selectPerfCharts[chartId] = {
               title: chartTitle,
               perfChartsheetId: perfSheetId,
@@ -1526,7 +1524,7 @@ function GetPerformanceCharts(    // has 8 columns
   } else {
     let csv = chartsTable.map(row => row.join(',')).join('\n');
     Logger.log(csv);
-    chartsSheet = cv.activeSpreadsheet.getSheetByName('Charts');
+    let chartsSheet = cv.activeSpreadsheet.getSheetByName('Charts');
     // chartsSheet.clear();  // already exists in template and pre-formatted
     // let titleRange = chartsSheet.getRange(1,1,1,8);    // table header (below title) has 8 columns
     chartsSheet.getRange(1,1,chartsTable.length,chartsTable[0].length)
@@ -1535,35 +1533,18 @@ function GetPerformanceCharts(    // has 8 columns
 }
 
 /**
- * Returns the number of runs completed by a runner
- *    @param {string} runnerNameId
- *  @return {number} of results
- */
-function GetNumRuns(
-  runnerNameId='Alan_13')
-{
-  const numRunsCOL = 13;  // column M of Runners sheet
-  let runnerIdx = Number(runnerNameId.split("_")[1]);
-  let numRuns = cv.allRunnersSheet      //  assume current SS
-    .getRange(cc.runnersStartROW+runnerIdx,numRunsCOL)
-    .getValue();
-  return numRuns ? numRuns : 0;
-  // potentially obsolete since derived on each runner's resultsSheet
-}
-
-/**
  * Returns the sharing role for a given runner on the active Spreadsheet
  *    @param {string} runnerNameId - email address to check is on main Runners sheet
  *  @return {string} "Owner", "Editor", "Viewer", or "Blocked"
+ * // potentially obsolete
  */
 function GetRole(
   runnerNameId='Alan_13')
 {
-  const emailCOL = 4;  // column D of Runners sheet
   let runnerIdx = Number(runnerNameId
     .split("_")[1]);
   let email = cv.allRunnersSheet      //  assume current SS
-    .getRange(cc.runnersStartROW+runnerIdx,emailCOL)
+    .getRange(cc.runnersStartROW+runnerIdx,cc.emailCOL)
     .getValue();
   if (!email) return "Blocked";
   const ssFile = cv.activeSpreadsheet;
@@ -1591,21 +1572,10 @@ function GetSpreadsheetShares() {
   ssFile = DriveApp.getFileById(cv.activeSpreadsheetId);  // for more detail
   const access = ssFile.getSharingAccess(); // PUBLIC, DOMAIN, PRIVATE
   const permission = ssFile.getSharingPermission(); // VIEW, EDIT, NONE
-  output.push(["Link Sharing", access.toString()]),
+  output.push(["Link Sharing", access.toString()]);
   output.push(["Permission", permission.toString()]);
   accessSheet.getRange(1,1,output.length, 2).setValues(output);
   Logger.log(output);
-}
-
-/**
- * This prepares the overview (for rank tables), individual trends charts (for each member)
- * with access status), and the performance charts (for filtering links) on a weekly basis
- * after completed import AND after successful generation of all of the comparative charts.
- */
-function PrepareAppSheets() {
-  GetOverview();        // incl. count of members, parkrun group id & domain
-  GetMyTrendsCharts();  // incl. number of runs per member and SS access status
-  GetPerformanceCharts(); // 4 divisional categories, e.g. 7 Leagues, 8 Age Groups
 }
 
 /**
@@ -1615,7 +1585,7 @@ function PrepareAppSheets() {
  */
 function GetMyTrendsCharts(   // has 6 columns
   runnerNameId)
-  // runnerNameId ='Alan_13')   // for testing
+  // runnerNameId ='Alan_13')   // for testing (normally all in practice)
 {
   let runnerTrendCharts = {};
   var trendsTable = [["Trends","=Overview!B$3","","","",""]];    // SS Id to span 2 cells propagated into table
@@ -1625,29 +1595,51 @@ function GetMyTrendsCharts(   // has 6 columns
     .getValues()
     .filter(name => name[0] != "")
     .map(name => [name[0]]);
+  // Cache ACL outside loop avoids repeated calls to get the same info!!
+  let runnerEmails = cv.allRunnersSheet
+    .getRange(cc.runnersStartROW,cc.emailCOL,runnersNames.length,1) // Col D = 4
+    .getValues()
+    .map(r => r[0]);
+  let ownerEmail = cv.activeSpreadsheet.getOwner().getEmail();
+  let editorSet = new Set(
+    cv.activeSpreadsheet.getEditors()
+      .map(u => u.getEmail())
+  );
+  let viewerSet = new Set(
+    cv.activeSpreadsheet.getViewers()
+      .map(u => u.getEmail())
+  );
+  let getCachedRole = (email) => {
+    if (!email) return "Blocked";
+    if (email === ownerEmail) return "Owner";
+    if (editorSet.has(email)) return "Editor";
+    if (viewerSet.has(email)) return "Viewer";
+    return "Blocked";
+  };
+  
   runnersNames.forEach((runnerName,index) => {
     let runnerId = runnerName+"_"+index;
     let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerId);
     if (runnerResultsSheet) {
-      let runnerShared = GetRole(runnerId);
-      let runnerNumRuns = GetNumRuns(runnerId);
+      let runnerShared = getCachedRole(runnerEmails[index]);  // vs GetRole(runnerId);
+      let runnerNumRuns = runnerResultsSheet.getRange(cc.numRunsCELL).getValue();
       let runnerResultsSheetId = runnerResultsSheet.getSheetId();
       let runnerResultsCharts = runnerResultsSheet.getCharts();
-      let runnerNumCharts = runnerResultsSheet.getCharts().length;
+      let runnerNumCharts = runnerResultsCharts.length;
       // runnerResultsCharts.forEach(trendChart => {
       for (let trendChart of runnerResultsCharts) {
-        let chartId = trendChart.getChartId();    // minimum is 1, but potentially more
-        let chartTitle = trendChart.getOptions().get('title');
-        let resultsRange = trendChart.getRanges()[0];
-        let chartRange = GetChartRange(resultsRange,1,cc.trendColOFFSET,19,2) // approx 20 rows in height
-          .getA1Notation();
-        if (runnerNameId)    // filter by runner (if specified)
-          runnerTrendCharts[chartId] = {
+        if (runnerNameId) {    // filter by runner (if specified for testing)
+          let chartId = trendChart.getChartId();    // minimum is 1, but potentially extra
+          let chartTitle = trendChart.getOptions().get('title');
+          let resultsRange = trendChart.getRanges()[0];
+          let chartRange = GetChartRange(resultsRange,1,cc.trendColOFFSET,19,2) // approx 20 rows in height
+            .getA1Notation();
+            runnerTrendCharts[chartId] = {
             title: chartTitle,
             sheet: runnerId,
             sheetId: runnerResultsSheetId,
             range: chartRange};
-        else {  // file all for import
+        } else {  // file all for import
           trendsTable.push([runnerId,"=B$1",runnerResultsSheetId,runnerNumRuns,runnerNumCharts,runnerShared]);
         }
         break;  // first will suffice; others assumed aligned below
@@ -1667,6 +1659,22 @@ function GetMyTrendsCharts(   // has 6 columns
     // let titleRange = trendsSheet.getRange(1,1,1,6);    // table header (below title) has 6 columns
     trendsSheet.getRange(1,1,trendsTable.length,trendsTable[0].length)
       .setValues(trendsTable);
+  }
+}
+
+/**
+ * This prepares the overview (for rank tables), # of trends charts for each member
+ * with access status, and each comparative chart (for linking from the App) on a weekly basis
+ * AFTER completed import series AND after successful generation of all of the comparative charts.
+ */
+function PrepareAppSheets() {
+  PauseCalcsOnGenerate();   // suppress calcs during the abstract extract (for large clubs)
+  try {
+    GetOverview();          // # of members, parkrun group & domain, tunnel, etc.
+    GetMyTrendsCharts();    // # of runs & charts per member, SS access status
+    GetPerformanceCharts(); // 4 divisions: e.g. 7 Leagues, 8 Age Groups
+  } finally {
+    ResumeCalcsOnGenerate();  // resume calcs (if paused), even if error
   }
 }
 
