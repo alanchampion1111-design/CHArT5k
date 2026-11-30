@@ -54,6 +54,7 @@ const cc = {
   emailCOL: 4,                // Runners email access per runner in column D
   runnersDoBCOLUMN: "E",      // Runners DoB in column E
   hasPosnsCOLUMN: "L",        // ...has Positions up-to-date (I3:I) based on genderPosnCOL
+  numRunsCOL: 13,             // Runners number of runs in column M
   runnersNumRunsCOLUMN: "M",  // Runners number of runs in column M
   resultsDateCOLUMN: "B",     // results Dates on each runner's result sheet
   maxChangeROWS: 3,           // restrict updates by Editors to recent results
@@ -71,6 +72,7 @@ const cc = {
   meritFavEventRUNS: 50,  // threshhold for favoured Event venue for 2nd filtered trend chart
   sinceYearCELL: "G1",    // Runners cell identifies the start year for 3rd focussed chart
   meritNumRunsCELL: "H1", // threshhold of runners who merit a 3rd focussed trend chart
+  
   numRunsCELL: "F1",      // total number of events run on runner's Results sheet
   resultsTempAgeCatCELL: "G1",  // when DoB omitted initially, at least retain the Age Category temporarily
   resultTABLE: 'Event',   // First Header title in Results sheet
@@ -1547,7 +1549,7 @@ function GetRole(
     .getRange(cc.runnersStartROW+runnerIdx,cc.emailCOL)
     .getValue();
   if (!email) return "Blocked";
-  const ssFile = cv.activeSpreadsheet;
+  let ssFile = cv.activeSpreadsheet;
   if (ssFile.getOwner().getEmail() === email) return "Owner";
   const editors = ssFile.getEditors().map(u => u.getEmail());
   if (editors.includes(email)) return "Editor";
@@ -1557,7 +1559,7 @@ function GetRole(
 }
 
 function GetSpreadsheetShares() {
-  var ssFile = cv.activeSpreadsheet;
+  let ssFile = cv.activeSpreadsheet;
   const owner = ssFile.getOwner();
   const editors = ssFile.getEditors();
   const viewers = ssFile.getViewers();
@@ -1579,87 +1581,119 @@ function GetSpreadsheetShares() {
 }
 
 /**
- * This gets the results trend chart(s) from a runner's sheet.
+ * This extracts the results trend chart(s) from a runner's sheet.
  *    @param {string} runnerNameId - <first name>_<index> (default test: Alan_2)
  *  returns {Array of key pairs} selectPerfCharts - perf. charts of those with runner, otherwise all are options 
  */
-function GetMyTrendsCharts(   // has 6 columns
+function GetMyTrendsCharts(     // 5 (of 6) columns - Shared (6) unaffected 
   runnerNameId)
   // runnerNameId ='Alan_13')   // for testing (normally all in practice)
 {
   let runnerTrendCharts = {};
-  var trendsTable = [["Trends","=Overview!B$3","","","",""]];    // SS Id to span 2 cells propagated into table
-  trendsTable.push(["Runner Id","SS Id","Results Gid","#","Charts","Shared"]);
+  var trendsTable = [["Trends","=Overview!B$3","","",""]];    // SS Id to span 2 cells propagated into table
+  trendsTable.push(["Runner Id","SS Id","Results Gid","#","Charts"]);
   const runnersRANGE = cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN;
-  let runnersNames = cv.allRunnersSheet.getRange(runnersRANGE)
+  let runnersNames = cv.allRunnersSheet
+    .getRange(runnersRANGE)
     .getValues()
     .filter(name => name[0] != "")
-    .map(name => [name[0]]);
-  // Cache ACL outside loop avoids repeated calls to get the same info!!
-  let runnerEmails = cv.allRunnersSheet
-    .getRange(cc.runnersStartROW,cc.emailCOL,runnersNames.length,1) // Col D = 4
+    .map(name => [name[0]]);  
+  let numRunners = runnersNames.length;
+  let runnerNumRunsList = cv.allRunnersSheet
+    .getRange(cc.runnersStartROW,cc.numRunsCOL,numRunners,1)
     .getValues()
-    .map(r => r[0]);
-  let ownerEmail = cv.activeSpreadsheet.getOwner().getEmail();
-  let editorSet = new Set(
-    cv.activeSpreadsheet.getEditors()
-      .map(u => u.getEmail())
-  );
-  let viewerSet = new Set(
-    cv.activeSpreadsheet.getViewers()
-      .map(u => u.getEmail())
-  );
-  let getCachedRole = (email) => {
-    if (!email) return "Blocked";
-    if (email === ownerEmail) return "Owner";
-    if (editorSet.has(email)) return "Editor";
-    if (viewerSet.has(email)) return "Viewer";
-    return "Blocked";
-  };
-  
+    .map(r => r[0] || 0);
+  let ssMeta = Sheets.Spreadsheets.get(cv.activeSpreadsheetId, {
+    fields: 'sheets(properties(title,sheetId),charts(chartId))'
+  });   // uses Sheets API metadata (dependency)
+  const tabMetaMap = {};
+  ssMeta.sheets.forEach(s => {
+    tabMetaMap[s.properties.title] = {
+      gid: s.properties.sheetId,
+      numCharts: s.charts ? s.charts.length : 0
+    };
+  });
   runnersNames.forEach((runnerName,index) => {
     let runnerId = runnerName+"_"+index;
-    let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerId);
-    if (runnerResultsSheet) {
-      let runnerShared = getCachedRole(runnerEmails[index]);  // vs GetRole(runnerId);
-      let runnerNumRuns = runnerResultsSheet.getRange(cc.numRunsCELL).getValue();
-      let runnerResultsSheetId = runnerResultsSheet.getSheetId();
-      let runnerResultsCharts = runnerResultsSheet.getCharts();
-      let runnerNumCharts = runnerResultsCharts.length;
-      // runnerResultsCharts.forEach(trendChart => {
-      for (let trendChart of runnerResultsCharts) {
-        if (runnerNameId) {    // filter by runner (if specified for testing)
-          let chartId = trendChart.getChartId();    // minimum is 1, but potentially extra
-          let chartTitle = trendChart.getOptions().get('title');
-          let resultsRange = trendChart.getRanges()[0];
-          let chartRange = GetChartRange(resultsRange,1,cc.trendColOFFSET,19,2) // approx 20 rows in height
-            .getA1Notation();
-            runnerTrendCharts[chartId] = {
-            title: chartTitle,
+    let meta = tabMetaMap[runnerId];
+    if (meta && meta.numCharts > 0) {
+      let runnerNumRuns = runnerNumRunsList[index];
+      if (runnerNameId) {   // test mode
+        if (runnerId === runnerNameId) {
+          let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerId);
+          let trendChart = runnerResultsSheet.getCharts()[0];
+          let chartRange = GetChartRange(   // approx 20 rows in height
+            trendChart.getRanges()[0],1,cc.trendColOFFSET,19,2).getA1Notation();
+          runnerTrendCharts[trendChart.getChartId()] = {
+            title: trendChart.getOptions().get('title'),
             sheet: runnerId,
-            sheetId: runnerResultsSheetId,
-            range: chartRange};
-        } else {  // file all for import
-          trendsTable.push([runnerId,"=B$1",runnerResultsSheetId,runnerNumRuns,runnerNumCharts,runnerShared]);
+            sheetId: meta.gid,
+            range: chartRange
+          };
         }
-        break;  // first will suffice; others assumed aligned below
+      } else {
+        trendsTable.push([runnerId,"=B$1",meta.gid,runnerNumRuns,meta.numCharts]);
       }
     }
   });
   if (runnerNameId) {
-    // if (debug)
-      Logger.log('Selective Trend charts: for runner, '+runnerNameId+':\n'
-        +JSON.stringify(runnerTrendCharts));
+    // if (cc.debug)
+    Logger.log('Selective Trend charts: for runner, '+runnerNameId+':\n'+
+      JSON.stringify(runnerTrendCharts));
     return runnerTrendCharts;
   } else {
-    let csv = trendsTable.map(row => row.join(',')).join('\n');
-    Logger.log(csv);
-    trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
-    // trendsSheet.clear();  // if required, may already exist in template and pre-formatted; otherwise dynamic
-    // let titleRange = trendsSheet.getRange(1,1,1,6);    // table header (below title) has 6 columns
-    trendsSheet.getRange(1,1,trendsTable.length,trendsTable[0].length)
+    let trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
+    trendsSheet.getRange(1, 1, trendsTable.length, trendsTable[0].length)
       .setValues(trendsTable);
   }
+}
+
+/**
+ * Updates the Shared column (Trends!F3:F) by matching each RunnerNameId
+ * (in Trends!A3:A) against their email address (on Runners!D:D) and the active
+ * spreadsheet's sharing permissions ("Owner", "Editor", "Viewer", or "Blocked").
+ * May be called directly or via trigger at the end of PrepareAppSheets().
+ */
+function UpdateTrendsSharing() {
+  let trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
+  const lastTrendRow = trendsSheet.getLastRow();
+  if (lastTrendRow < 3) return;
+  let trendRunnerIds = trendsSheet
+    .getRange(3, 1, lastTrendRow - 2, 1)
+    .getValues()
+    .map(r => r[0]);
+  const lastRunnerRow = cv.allRunnersSheet.getLastRow();
+  let runnerEmails = cv.allRunnersSheet
+    .getRange(cc.runnersStartROW,cc.emailCOL,
+      lastRunnerRow-cc.runnersStartROW+1,1)
+    .getValues()
+    .map(r => r[0]);
+  const hasAnyEmail = runnerEmails.some(Boolean);
+  let ownerEmail = editorSet = viewerSet = null;
+  if (hasAnyEmail) {
+    let ssFile = cv.activeSpreadsheet;
+    ownerEmail = ssFile.getOwner().getEmail();
+    editorSet  = new Set(
+      ssFile.getEditors()
+        .map(u => u.getEmail())
+    );
+    viewerSet = new Set(
+      ssFile.getViewers()
+        .map(u => u.getEmail())
+    );
+  }
+  let sharedColValues = trendRunnerIds.map(runnerId => {
+    if (!hasAnyEmail || !runnerId) return ["Blocked"];
+    let runnerIdx = Number(String(runnerId).split("_")[1]);
+    let email = runnerEmails[runnerIdx];
+    if (!email) return ["Blocked"];
+    if (email === ownerEmail) return ["Owner"];
+    if (editorSet.has(email)) return ["Editor"];
+    if (viewerSet.has(email)) return ["Viewer"];
+    return ["Blocked"];
+  });
+  trendsSheet.getRange(3, 6, sharedColValues.length, 1)
+    .setValues(sharedColValues);
 }
 
 /**
@@ -1670,9 +1704,10 @@ function GetMyTrendsCharts(   // has 6 columns
 function PrepareAppSheets() {
   PauseCalcsOnGenerate();   // suppress calcs during the abstract extract (for large clubs)
   try {
-    GetOverview();          // # of members, parkrun group & domain, tunnel, etc.
-    GetMyTrendsCharts();    // # of runs & charts per member, SS access status
-    GetPerformanceCharts(); // 4 divisions: e.g. 7 Leagues, 8 Age Groups
+    GetOverview();          // 1. all members, parkrun group, tunnel, etc.
+    GetMyTrendsCharts();    // 2. with # of runs & charts per member
+    GetPerformanceCharts(); // 3. in 4 divisions: e.g 7 Leagues, 8 Age Groups
+    UpdateTrendsSharing();  // 4. with Shared access via email
   } finally {
     ResumeCalcsOnGenerate();  // resume calcs (if paused), even if error
   }
