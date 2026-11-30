@@ -1990,7 +1990,7 @@ function CloneSinceYearChart(
       " ("+numRuns+")");
     return;
   }
-  let defaultChart = trendCharts[0];  // clone original trend chart from template (Joe_90)
+  let defaultChart = trendCharts[0];  // clone from template (Joe_90)
   let oldRanges = defaultChart.getRanges();
   let newChartBuilder = defaultChart.modify();
   newChartBuilder.clearRanges();
@@ -2028,7 +2028,7 @@ function CloneSinceYearChart(
  * Ensures a runner's results sheet has any merited supplementary trend charts
  * (favored venue and/or recent-form) placed below the default template chart,
  * skipping creation if a chart already exists at the target anchor row.
- *    @param {string} [runnerNameId="Dave_14"] - Sheet name in `<firstName>_<index>` format.
+ *    @param {string} [runnerNameId="Joe_90"] - Sheet name in `<firstName>_<index>` format.
  *    @param {number} [numRuns=null] - number of runs by runner (if known)
  *    @param {number} [meritFavEventNumRuns=50] - Minimum total runs required to merit the favored-venue chart.
  *    @param {number} [meritFocusNumRuns=100] - Minimum total runs required to merit the recent-form ("since year") chart.
@@ -2036,7 +2036,7 @@ function CloneSinceYearChart(
  *  indicated such on each chart created
  */
 function SatisfyExtraChartsForRunner(
-    runnerNameId="Dave_14",
+    runnerNameId="Joe_90",
     numRuns=null, // determined if unknown
     meritFavEventNumRuns=50,
     meritFocusNumRuns=100,
@@ -2067,10 +2067,10 @@ function SatisfyExtraChartsForRunner(
 /**
  * Short-life upgrade to a runner's spreadsheet to align with revised template (Joe_90)...
  *  ...primarily supports choice of favoured event (most popular) 
- *    @param {string} runnerNameId - <first name>_<index> (default test: Dave_14)
+ *    @param {string} runnerNameId - <first name>_<index> (default test: Joe_90)
  *  indicates success on completion
  */
-function UpgradeResultsSheetForRunner(runnerNameId="Dave_14") {
+function UpgradeResultsSheetForRunner(runnerNameId="Joe_90") {
   let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // must always exist
   const parkrunCELL = "O1";
   const parkrun5kFORMULA = '=HYPERLINK("https://www.parkrun.org.uk/parkrunner/"&N1&"/5k")';
@@ -2105,10 +2105,10 @@ function UpgradeResultsSheetForRunner(runnerNameId="Dave_14") {
 /**
  * Removes all supplementary trend charts from a runner's results sheet while retaining
  * the primary default template chart (at index, 0).
- *    @param {string} runnerNameId="Dave_14" - Sheet name, <firstName>_<index>
+ *    @param {string} runnerNameId="Joe_90" - Sheet name, <firstName>_<index>
  *  indicates the number of supplementary charts have been removed from the runner's sheet.
  */
-function RemoveExtraChartsForRunner(runnerNameId="Dave_14") {
+function RemoveExtraChartsForRunner(runnerNameId="Joe_90") {
   let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // always exists
   var removeCharts = runnerResultsSheet.getCharts().length-1;
   if (removeCharts > 0) {
@@ -2130,9 +2130,6 @@ function MeritExtraTrendsCharts(
   startRunnerIndex=0,
   resetAll=(startRunnerIndex===0) )
 {
-// function MeritExtraTrendsCharts(13) {   // continues if insufficient time
-  if (resetAll)   // do ALL runners's charts if upgrade & clear existing
-    startRunnerIndex = 0;
   const meritFocusNumRUNS = cv.allRunnersSheet
     .getRange(cc.meritNumRunsCELL).getValue();
   const sinceFocusYEAR = cv.allRunnersSheet
@@ -2148,6 +2145,7 @@ function MeritExtraTrendsCharts(
         UpgradeResultsSheetForRunner(runnerNameId);
         RemoveExtraChartsForRunner(runnerNameId);
       }
+      startRunnerIndex = 0; // ensures main loop below then starts from 1st runner
     }
     let runnerNumRunsList = cv.allRunnersSheet
       .getRange(cc.runnersStartROW,cc.numRunsCOL,runnersNames.length,1)
