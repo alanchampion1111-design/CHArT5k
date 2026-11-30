@@ -1111,6 +1111,24 @@ function ImportResultsOnEventDate() {
   // callback with eventDate (string) from form
 }
 
+/**
+ * Appends a newly onboarded member directly to Trends sheet on the fly
+ *  before the next weekly PrepareAppSheets() extract for the App.
+ *    @param {string} runnerNameId - Runner sheet tab name, <firstName>_<index>
+ *    @param {number} resultsGid - `runnerResultsSheet.getSheetId()`.
+ *    @param {number} numRuns - Initial run count percolated onto Runners
+ *    @param {string} [email=""] - Optional email; blank -> "Blocked"
+ */
+function AppendRunnerToTrends(runnerNameId,runnerResultsGid,numRuns,email = "") {
+  let trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
+  const sharedRole = !email
+    ? "Blocked"
+    : "Viewer"; // Or GetRole(runnerNameId) if they may already be Editor/Owner
+  const nextRow = Math.max(3, trendsSheet.getLastRow() + 1);
+  trendsSheet.getRange(nextRow, 1, 1, 6)
+    .setValues([[runnerId,"=B$1",runnerResultsGid,numRuns,1, sharedRole]]);
+}
+
 function AppendAllResults(
   runnerNameId,
   linksCount,allFormulae,
