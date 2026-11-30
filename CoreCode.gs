@@ -1669,7 +1669,9 @@ function UpdateTrendsSharing() {
     .getValues()
     .map(r => r[0]);
   const hasAnyEmail = runnerEmails.some(Boolean);
-  let ownerEmail = editorSet = viewerSet = null;
+  let ownerEmail = null;
+  let editorSet = null;
+  let viewerSet = null;
   if (hasAnyEmail) {
     let ssFile = cv.activeSpreadsheet;
     ownerEmail = ssFile.getOwner().getEmail();
@@ -1879,10 +1881,12 @@ async function EstimateDoBs() {
  *    @param {number} placeRow - anchor row where the favoured-venue chart is inserted (e.g. 24)
  *  indicates success (or otherwise) on completion of chart placed on their sheet.
  */
-function CloneFavVenueChart(runnerNameId, runnerResultsSheet, numRuns, trendCharts, placeRow) {
-  if (runnerResultsSheet.getMaxColumns() == cc.extEventsCOL) {
+function CloneFavVenueChart(
+  runnerNameId,runnerResultsSheet,numRuns,trendCharts,
+  placeRow)
+{
+  if (runnerResultsSheet.getMaxColumns() == cc.extEventsCOL)
     runnerResultsSheet.insertColumnsAfter(cc.extEventsCOL,cc.numFilterCOLS);
-  }
   runnerResultsSheet.getRange(cc.resHeadRANGE).copyTo(runnerResultsSheet.getRange(cc.favHeadRANGE),{ formatOnly: true });
   runnerResultsSheet.getRange(cc.favDateHeadCELL).setFormula('='+cc.dateHeaderCELL);              // Inherited headers in Q2:S2
   runnerResultsSheet.setColumnWidth(runnerResultsSheet.getRange(cc.favDateHeadCELL).getColumn(),  // ...with same column widths also
@@ -1908,7 +1912,7 @@ function CloneFavVenueChart(runnerNameId, runnerResultsSheet, numRuns, trendChar
   runnerResultsSheet.getRange(cc.favDateRANGE).setNumberFormat("dd-MMM-yy"); // Date is international (as a string)
   runnerResultsSheet.getRange(cc.favTimeRANGE).setNumberFormat("[mm]:ss");   // Time is duration: allow >1 hour - e.g. 65:07
   runnerResultsSheet.getRange(cc.favAGradeRANGE).setNumberFormat("0.0%");      // Age Grade is %age: e.g. 0.7234 = 72.34% => 72.3%
-  SpreadsheetApp.flush();   // ensure filter has taken effect before proceeding... 
+  // SpreadsheetApp.flush();   // ensure filter has taken effect before proceeding... 
   let numFilterRuns = runnerResultsSheet.getRange(cc.favEventRunsCELL).getValue();
   if (numFilterRuns == numRuns) {
     Logger.log("WARNING: Omitting filtered results chart on runner's results sheet, " + runnerNameId + 
@@ -1964,7 +1968,10 @@ function CloneFavVenueChart(runnerNameId, runnerResultsSheet, numRuns, trendChar
  *    @param {number} placeRow - Anchor row where the recent-form chart is inserted (e.g. 45).
  *  indicates success (or otherwise) on completion of chart placed on their sheet.
  */
-function CloneSinceYearChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts,sinceYear,placeRow) {
+function CloneSinceYearChart(
+  runnerNameId,runnerResultsSheet,numRuns,trendCharts,
+  sinceYear,placeRow)
+{
   let resultsLastRow = runnerResultsSheet.getLastRow();
   let resultsDates = runnerResultsSheet
     .getRange(cc.resultsDateCOLUMN+cc.resultsStartROW+":"+
@@ -2022,6 +2029,7 @@ function CloneSinceYearChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts
  * (favored venue and/or recent-form) placed below the default template chart,
  * skipping creation if a chart already exists at the target anchor row.
  *    @param {string} [runnerNameId="Dave_14"] - Sheet name in `<firstName>_<index>` format.
+ *    @param {number} [numRuns=null] - number of runs by runner (if known)
  *    @param {number} [meritFavEventNumRuns=50] - Minimum total runs required to merit the favored-venue chart.
  *    @param {number} [meritFocusNumRuns=100] - Minimum total runs required to merit the recent-form ("since year") chart.
  *    @param {number} [sinceFocusYear=2025] - Four-digit cutoff year for the recent-form chart slice.
@@ -2029,15 +2037,19 @@ function CloneSinceYearChart(runnerNameId,runnerResultsSheet,numRuns,trendCharts
  */
 function SatisfyExtraChartsForRunner(
     runnerNameId="Dave_14",
+    numRuns=null, // determined if unknown
     meritFavEventNumRuns=50,
     meritFocusNumRuns=100,
     sinceFocusYear=2025)
 {
-  let runnerResultsSheet = cv.activeSpreadsheet.getSheetByName(runnerNameId);   // always exists
-  let numRuns = runnerResultsSheet.getRange(cc.numRunsCELL).getValue();   // equiv to .getLastRow-2
-  if (numRuns < meritFavEventNumRuns)
+  let runnerResultsSheet = cv.activeSpreadsheet
+    .getSheetByName(runnerNameId);   // always exists
+  numRuns = numRuns ?? runnerResultsSheet
+    .getRange(cc.numRunsCELL).getValue();   // equiv to .getLastRow-2
+  if (numRuns < meritFavEventNumRuns)   // double safeguard
     return;   // No extra filtered/focussed charts expected if not yet minimum threshhold # of runs (e.g. 50)
-  let hasFavChart = hasSinceChart = false;
+  let hasFavChart = false;
+  let hasSinceChart = false;
   let trendCharts = runnerResultsSheet.getCharts();
   trendCharts.forEach(chart => {
     let chartRow = chart.getContainerInfo().getAnchorRow();
@@ -2110,29 +2122,50 @@ function RemoveExtraChartsForRunner(runnerNameId="Dave_14") {
  * Checks whether club runners merit any supplementary trends charts (based on # of runs)
  * - specifically at their most favoured venue, and/or recent focussed results since a pre-configured year.
  * NB: May pause heavy MAP/LAMBDA matrix sheets during execution to stay within GAS 6-minute exec limitation.
- *    @param {boolean} [resetAll=true] - to upgrade sheet and clear existing extra charts before rebuilding (on 1st use?)
- *    @param {number} [startRunnerId=0] - to process all runners' sheets (otherwise continue from here after 6-minute timeout).
+ *    @param {number} [startRunnerIndex=0] - > 0 in the event of timeout previously
+ *    @param {boolean} [resetAll=(startRunnerIndex===0)] - Upgrades results sheets and clears extra charts before rebuilding ALL if true
  *  indicates tracking INFO within logs 
  */
-function MeritExtraTrendsCharts(resetAll=true,startRunnerId=0) {
-// function MeritExtraTrendsCharts(resetAll=false,startRunnerId=13) {   // Perhaps add dialogue for flexibility?
-  const meritFocusNumRUNS = cv.allRunnersSheet.getRange(cc.meritNumRunsCELL).getValue();
-  const sinceFocusYEAR = cv.allRunnersSheet.getRange(cc.sinceYearCELL).getValue();
-  PauseCalcsOnGenerate();   // halt calcs for large clubs to ensure all are checked
+function MeritExtraTrendsCharts(
+  startRunnerIndex=0,
+  resetAll=(startRunnerIndex===0) )
+{
+// function MeritExtraTrendsCharts(13) {   // continues if insufficient time
+  if (resetAll)   // do ALL runners's charts if upgrade & clear existing
+    startRunnerIndex = 0;
+  const meritFocusNumRUNS = cv.allRunnersSheet
+    .getRange(cc.meritNumRunsCELL).getValue();
+  const sinceFocusYEAR = cv.allRunnersSheet
+    .getRange(cc.sinceYearCELL).getValue();
   let runnersNames = cv.allRunnersSheet
     .getRange(cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN)
     .getValues().map(x => x[0]).filter(String);
-  for (var [runnerIndex,runnerName] of runnersNames.entries()) {
-    if (runnerIndex < startRunnerId)
-      continue;   // different start may be required if unable to complete all within 6 minutes!
-    let runnerNameId = runnerName+'_'+runnerIndex;
-    if (resetAll) {   // independently remove all if startRunnerId > 250 (for example)
-      UpgradeResultsSheetForRunner(runnerNameId);    // to transition all sheets (one-off)
-      RemoveExtraChartsForRunner(runnerNameId);
+  PauseCalcsOnGenerate();   // halt calcs for large clubs for efficiency
+  try {
+    if (resetAll) {   // independently remove all is a one-off
+      for (var [runnerIndex,runnerName] of runnersNames.entries()) {
+        let runnerNameId = runnerName+'_'+runnerIndex;
+        UpgradeResultsSheetForRunner(runnerNameId);
+        RemoveExtraChartsForRunner(runnerNameId);
+      }
     }
-    SatisfyExtraChartsForRunner(runnerNameId,cc.meritFavEventRUNS,meritFocusNumRUNS,sinceFocusYEAR);
+    let runnerNumRunsList = cv.allRunnersSheet
+      .getRange(cc.runnersStartROW,cc.numRunsCOL,runnersNames.length,1)
+      .getValues()
+      .map(r => r[0] || 0);
+    for (var [runnerIndex,runnerName] of runnersNames.entries()) {
+      if (runnerIndex < startRunnerIndex)
+        continue;   // restarted since failed to complete all within 6 minutes!
+      let runnerNameId = runnerName+'_'+runnerIndex;
+      let numRuns = runnerNumRunsList[runnerIndex];
+      if (numRuns < cc.meritFavEventRUNS)
+        continue;
+      SatisfyExtraChartsForRunner(runnerNameId,numRuns,
+        cc.meritFavEventRUNS,meritFocusNumRUNS,sinceFocusYEAR);
+    }
+  } finally {
+    ResumeCalcsOnGenerate();  // unless timeout compels toggle Runners!P1
   }
-  ResumeCalcsOnGenerate();  // assuming no timeout (otherwise click on Runners!P1)
 }
 
 /**
