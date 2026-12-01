@@ -416,7 +416,7 @@ function getChartsRouting(ssActive,ssIdKey,runnerId,groupTableName) {
           var rawRunnerIdsList = gData[c][idxRIds] ? gData[c][idxRIds].toString() : "";
           var showLinkIcon = false;
           if (runnerId) {
-            var escapedRunnerId = runnerId.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');COL_MASTER
+            var escapedRunnerId = runnerId.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
             var regex = new RegExp("(^|\\|)" + escapedRunnerId + "(\\||$)");
             showLinkIcon = regex.test(rawRunnerIdsList);
           }
