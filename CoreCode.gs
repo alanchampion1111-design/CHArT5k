@@ -2141,6 +2141,8 @@ function MeritExtraTrendsCharts(
   try {
     if (resetAll) {   // independently remove all is a one-off
       for (var [runnerIndex,runnerName] of runnersNames.entries()) {
+        if (runnerIndex < startRunnerIndex)
+          continue;   // restarted since failed to complete all within 6 minutes!        
         let runnerNameId = runnerName+'_'+runnerIndex;
         UpgradeResultsSheetForRunner(runnerNameId);
         RemoveExtraChartsForRunner(runnerNameId);
