@@ -31,35 +31,35 @@
   "sheets": {
     "macros": [
       {
-        "menuName": "Generate charts from Groups (all at once)",
+        "menuName": "Generate all charts from Divisions (in one batch)",
         "functionName": "GenerateChartsFromGroups"
       },
       {
-        "menuName": "Generate Age Group charts",
+        "menuName": "Generate A. Age-Groups division charts",
         "functionName": "GenerateAgeGroupsBlockCharts"
       },
       {
-        "menuName": "Generate League Group charts",
+        "menuName": "Generate B. Leagues division charts",
         "functionName": "GenerateLeaguesBlockCharts"
       },
       {
-        "menuName": "Generate Gender Group charts",
-        "functionName": "GenerateGenderBlockCharts"
-      },
-      {
-        "menuName": "Generate Family Group charts",
+        "menuName": "Generate C. Families division charts",
         "functionName": "GenerateFamiliesBlockCharts"
       },
       {
-        "menuName": "Extract for App",
+        "menuName": "Generate D. Gender division charts",
+        "functionName": "GenerateGenderBlockCharts"
+      },
+      {
+        "menuName": "Extract abstract for App",
         "functionName": "PrepareAppSheets"
       },
       {
-        "menuName": "Merit extra trends charts?",
+        "menuName": "Who merits extra trends charts?",
         "functionName": "MeritExtraTrendsCharts"
       },
       {
-        "menuName": "Estimate DoBs for unknowns",
+        "menuName": "What DoBs for unknowns?",
         "functionName": "EstimateDoBs"
       }
     ]
