@@ -1657,7 +1657,7 @@ function GetMyTrendsCharts(     // 5 (of 6) columns - Shared (6) unaffected
   // runnerNameId ='Alan_13')   // for testing (normally all in practice)
 {
   let runnerTrendCharts = {};
-  var trendsTable = [["Trends","=Overview!B$3","","=SUM(D3:D)","=SUM(D3:D]"]];    // SS Id to span 2 cells propagated into table
+  var trendsTable = [["Trends","=Overview!B$3","","=SUM(D3:D)","=SUM(E3:E)"]];    // SS Id to span 2 cells propagated into table
   trendsTable.push(["Runner Id","SS Id","Results Gid","#","Charts"]);
   const runnersRANGE = cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN;
   let runnersNames = cv.allRunnersSheet
