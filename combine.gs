@@ -31,13 +31,13 @@ function onOpen(event) {
       'CatchUpAllPositions')
     .addSeparator()
     .addItem("Protect results sheet per runner"+
-      "\u00A0".repeat(11)+"Ctrl+Alt+Shift+4",
+      "\u00A0".repeat(10)+"Ctrl+Alt+Shift+4",
       'ReprotectResultsSheetPerRunner')
-    .addItem("Colour legends in Groups"+
-      "\u00A0".repeat(22)+"Ctrl+Alt+Shift+5",
+    .addItem("Colour legends in Divisions"+
+      "\u00A0".repeat(18)+"Ctrl+Alt+Shift+5",
       'ColourLegendsInGroups')
-    .addItem("Generate charts from Groups"+
-      "\u00A0".repeat(15)+"Ctrl+Alt+Shift+6",
+    .addItem("Generate charts from Divisions"+
+      "\u00A0".repeat(11)+"Ctrl+Alt+Shift+6",
       'GenBatchChartsFromGroups')
     .addSeparator()
     .addItem("Add new member"+
