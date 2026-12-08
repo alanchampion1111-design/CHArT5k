@@ -384,7 +384,7 @@ function AppendNewResultRow(resultsSheet) {
   resultsSheet.appendRow([""]);
   let lastResultRow = resultsSheet.getLastRow();
   resultsSheet.getRange(lastResultRow,cc.PBtickBoxCOL)
-    .clearContent();  // ensure undefined (instead of FALSE) for MAP to be effective
+    .clearContent();  // ensure undefined (instead of false) for MAP to be effective
   resultsSheet.setActiveSelection('A'+lastResultRow);
   return lastResultRow;
 }
@@ -2275,7 +2275,7 @@ function RemoveExtraChartsForRunner(runnerNameId="Joe_90") {
  */
 function MeritExtraTrendsCharts(
   startRunnerIndex=0,
-  resetAll=FALSE)
+  resetAll=false)
 {
   const meritFocusNumRUNS = cv.allRunnersSheet
     .getRange(cc.meritNumRunsCELL).getValue();
