@@ -663,6 +663,7 @@ function onSelectionChange(e) {
                 ApplyFormatsOnGroupResultsChart
               If max time would be exceeded for next chart
                 ResumeCalcsOnGenerate
+                CleanupCoreBatch (of any Generate triggers)
                 trigger -> GenerateChartsFromGroups (to continue same block)
         ResumeCalcsOnGenerate
       
@@ -670,33 +671,36 @@ function onSelectionChange(e) {
         GenerateChartsFromGroups (Age-Groups)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Leagues)
+            CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateLeaguesBlockCharts
       
       GenerateLeaguesBlockCharts (in isolation?) 
         GenerateChartsFromGroups (Leagues)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Families)
+            CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateFamiliesBlockCharts
 
       GenerateFamiliesBlockCharts (in isolation?)
         GenerateChartsFromGroups (Families)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Gender)
+            CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateGenderBlockCharts
 
       GenerateGenderBlockCharts (always as in isolation!)
         GenerateChartsFromGroups (Gender)
         // If all drawn in division
           DivDrawnMayContinue (with no more triggers)
-          // Cancel chaining between divisions
-          CleanupCoreBatch (of any Generate triggers)
+            CleanupCoreBatch (of any Generate triggers)
+            // Cancel chaining between divisions
   
       GenBatchChartsFromGroups (in 4 serially chained divisions)
         ColourLegendsInGroups
-        CleanupCoreBatch (of any Generate triggers)
         ClearChartsDrawnStatus
           CountGroups (in all Blocks)
         // Establish chaining between divisions
+        CleanupCoreBatch (of any lingering Generate triggers)
         triggers -> GenerateAgeGroupsBlockCharts (start of series)
 
       When any change of hex colour codes in the top Legends table...
@@ -732,18 +736,50 @@ function CollateDatedGroupResults(filteredDates,runners,runnersPerfs) {  // pre-
   ]);
 }
 
+function GetHiddenRowsMapForRunners(runnerNameIds) {
+  let hiddenMap = {};
+  if (!runnerNameIds || runnerNameIds.length === 0)
+    return hiddenMap;
+  let resp = Sheets.Spreadsheets.get(cv.activeSpreadsheetId, {
+    ranges: runnerNameIds.map(function(name) {
+      return "'"+name.replace(/'/g,"''")+"'!A"+cc.resultsStartROW+":A";
+    }),
+    includeGridData: true,
+    fields: "sheets(properties.title,data(startRow,rowMetadata.hiddenByUser))"
+  });
+  (resp.sheets || []).forEach(function(resultsSheet) {
+    let title = resultsSheet.properties.title;
+    let grid = resultsSheet.data && resultsSheet.data[0];
+    if (!grid || !grid.rowMetadata)
+      return;
+    let baseRow = (grid.startRow || 0)+1; // 1-based start, cc.resultsStartROW
+    let hiddenSet = new Set();
+    for (let r=0; r<grid.rowMetadata.length; r++) {
+      if (grid.rowMetadata[r] && grid.rowMetadata[r].hiddenByUser) {
+        hiddenSet.add(baseRow + r);
+      }
+    }
+    if (hiddenSet.size>0) {
+      hiddenMap[title] = hiddenSet;
+    }
+  });
+  return hiddenMap;
+}
+
 /**
  * Retrieves and collates dated performances for the specified runners from their results sheets.
  * This filters by date BEFORE collating instead of filtering during the collation of results
  *    @param {string}                                - chart title,only used for tracking distinct groups
  *    @param {Array<string>}                         - runners - Array of runner names & indices from Group
  *    @param {number} [mostRecentYears=cc.recentYRS] - Number of recent years to include (0 to get all)
- *    @param {number} [perfIndex=cc.ageGradeINDEX]  - Column index of performance values (Age Grade, Time, etc.)
+ *    @param {number} [perfIndex=cc.ageGradeINDEX]   - Column index of performance values (Age Grade, Time, etc.)
+ *    @param {boolean} [excludeHidden=true]          - exclude hidden row results?
  *  @returns {Array<Array>} Array of arrays containing dated performances (with nulls for absences)
  */
 function FilterDatedGroupResults(chartTitle,runners,
   mostRecentYears = cc.recentYRS,   // assume all performances if zero years cut-off
-  perfIndex = cc.ageGradeINDEX)   // default presents values <1 as %ages
+  perfIndex = cc.ageGradeINDEX,   // default presents values <1 as %ages
+  excludeHidden = true)
 {
   const NOW = new Date();
   let cutoffDate = mostRecentYears == 0 
@@ -755,6 +791,12 @@ function FilterDatedGroupResults(chartTitle,runners,
     );
   var filteredDates = [];
   var runnersPerfs = {};
+  let runnerNameIds = runners
+    .filter(r => r[0] && !String(r[0]).includes("N/A"))
+    .map(r => r[0]+'_'+r[1]);
+  let hiddenRowsMap = (excludeHidden && runnerNameIds.length>0)
+    ? GetHiddenRowsMapForRunners(runnerNameIds)
+    : {};
   for (var mi=0; mi<runners.length; mi++) {
     runner = runners[mi];
     let [runnerName,runnerIndex] = runner;
@@ -772,35 +814,43 @@ function FilterDatedGroupResults(chartTitle,runners,
         return;
       }
       let numResults = resultsSheet.getLastRow()-cc.resultsStartROW+1;
-      let resultsRange = resultsSheet.getDataRange()
-        .offset(cc.resultsStartROW-1,0,numResults);
+      if (numResults <= 0) continue;
+      let tailLimit = (mostRecentYears > 0) // skip to expected 
+        ? Math.ceil(mostRecentYears*60)   // max # of runsyear = 52+specials
+        : numResults;
+      let rowOffset = Math.max(0,numResults-tailLimit);
+      let readCount = numResults-rowOffset;
+      let firstReadRow = cc.resultsStartROW+rowOffset;
+      let latestRowsRange = resultsSheet
+        .getRange(firstReadRow,1,readCount,perfIndex+1);
+      let latestRows = (perfIndex == cc.timeINDEX)
+        ? latestRowsRange.getDisplayValues()
+        : latestRowsRange.getValues();
       var startResult = -1;    // to find first result from the cutoff date
-      let indexedDates = resultsRange.offset(0,cc.dateINDEX,numResults,1)
-        .getValues()      // for dates only to filter
-        .filter((date,result) => {
-          if (startResult >= 0)
-            return true
-          if (new Date(date[0]) > cutoffDate) {
-            startResult = result;
-            return true;
-          } else return false;
-        });       // reversing before and after is slower
-      let numFilteredResults = indexedDates.length;   // = numResults-startResult;
-      // Logger.log('2b1A-start. Start dated result, '+startResult+ ' for runner,'+runnerName);
-      if (startResult >= 0) {   // 0 if runner's very first result after cut-off date
-        let perfs = resultsRange.offset(startResult,perfIndex,numFilteredResults,1)
-          [perfIndex == cc.timeINDEX
-                        ? 'getDisplayValues'
-                        : 'getValues']
-          ().map((result,mi) => resultsSheet.isRowHiddenByUser(cc.resultsStartROW+startResult+mi)
-            ? null    // although date retained for alignment, blankout if distorts chart
-            : result[0]);
+      for (var ri = 0; ri < readCount; ri++) {
+        if (new Date(latestRows[ri][cc.dateINDEX]) > cutoffDate) {
+          startResult = ri;
+          break;
+        }
+      }
+      // Logger.log('2b1A-start. Start dated result, '+startResult+
+      //  ' for runner,'+runnerName);
+      if (startResult >= 0) {   // = 0 if runner's 1st result after cut-off date
+        let hiddenSet = excludeHidden
+          ? hiddenRowsMap[runnerNameId]
+          : null;
         runnersPerfs[runnerNameId] = {};
         // Logger.log('2b1A-shown. Gathered visible results for runner,'+runnerName);
-        for (var di=0; di<indexedDates.length; di++)
-          runnersPerfs[runnerNameId][indexedDates[di]] = perfs[di];
+        for (var di=startResult; di<readCount; di++) {
+          let rowDate = latestRows[di][cc.dateINDEX];
+          let isHidden = hiddenSet
+            && hiddenSet.has(firstReadRow+di);
+          runnersPerfs[runnerNameId][rowDate] = isHidden
+            ? null  // avoids distortion collated with other runners' results
+            : latestRows[di][perfIndex];
+          filteredDates.push([rowDate]);
+        }
         // Logger.log('2b1A-for. Recorded results for runner,'+runnerName);
-        filteredDates = filteredDates.concat(indexedDates);
       }
     } catch (err) {
       Logger.log("ERROR: filtering results for unique runner, " +runnerName+'['+runnerIndex+"]\n"+err);
@@ -1091,7 +1141,7 @@ function GenerateGroupChartInSheet(
   let runners = runnersLegend.map(runner=>[runner[0],runner[1]]); // include unique Id
   // runners are a subset! so index is EITHER from Runners sheet OR in Legend
   var runnersDatedPerfs = FilterDatedGroupResults(
-    chartTitle,runners,filterRecentYears,perfColumnIndex);
+    chartTitle,runners,filterRecentYears,perfColumnIndex,excludeHidden);
   if (!runnersDatedPerfs) return null;
   var groupPerfsRange = CopyGroupResultsToSheet(perfSheet,runners,
     runnersDatedPerfs,perfChartRow);
@@ -1108,64 +1158,87 @@ function GenerateGroupChartInSheet(
   }
 }
 
-var defaultPerfSheetName = 'Age Groups';    // may vary if overridden
-
 /**
  * Builds block (array) of group params (arrays) from Divisions sheet configuration..
  * Assume null for parameter (if empty) - see notes on Divisions sheet
- *    @param {Sheet} groupsSheet - e.g. for Divisions sheet in GAS spreadsheet 
- *  @returns {Object} grpBlocks - with perfs sheet names as keys, each with an array of group params, including the runners and indices for efficiency
- * Note: a blank perfs sheet name (in col A) implies that of the group above
+ *    @param {Sheet} groupsSheet - e.g. for Divisions sheet in GAS spreadsheet
+ *    @param {Array of divisional sheets} - divSheetNames - typically one only
+ *    @param {number} groupsCount - total # of groups in all divisional blocks
+ *  @returns {Object} grpBlocks - with divisional sheet names as keys, each with
+ *    an array of group params, including the runners and indices for efficiency
+ * Note: a blank divisional sheet name (in col A) implies that of the group above
  *  - initially 'Age Groups' if col A completely empty (not so in template)
  */
-function ExtractBlocksOfGroups(groupsSheet,perfSheetNames,groupsCount) {
+function ExtractBlocksOfGroups(
+  groupsSheet=cc.groupsSHEET,
+  divSheetNames,
+  groupsCount)
+{
   var grpBlocks = {};
+  const singleDivMODE = (divSheetNames.length === 1);   // true in practice
+  const startColINDEX = cc.runnersStartCOL-1;
+  // PauseCalcsOnGenerate();  // AVOID for Leagues because Rankings are nullified
+  let totalRows = groupsCount*cc.numGroupROWS;
+  let lastCol = groupsSheet.getLastColumn();
+  let allGroupsRange = groupsSheet
+    .getRange(cc.groupsStartROW,1,totalRows,lastCol);
+  let allGroupsDisplay = allGroupsRange.getDisplayValues();
+  let allGroupsValues  = allGroupsRange.getValues();
+  var defaultDivSheetName = 'Age Groups';    // varies per block
+  var foundDivBlock = false;
   for (var gi=0; gi<groupsCount; gi++) {
-    var group1stRow = cc.groupsStartROW+cc.numGroupROWS*gi;
-    var params = groupsSheet.getRange(group1stRow,1,1,cc.groupStringsCOUNT)
-      .getDisplayValues()[0]
-      .concat(
-        groupsSheet.getRange(group1stRow,cc.groupStringsCOUNT+1,1,cc.groupValuesCOUNT)
-          .getValues()[0]
-      );
-    let perfSheetName = params[0] || defaultPerfSheetName;
-    defaultPerfSheetName = perfSheetName;
-    if (!perfSheetNames.includes(perfSheetName))
-      continue;   // skip groups in this block because out of scope
-    if (!grpBlocks[perfSheetName])
-      	grpBlocks[perfSheetName] = [];
+    var rowOffset = cc.numGroupROWS*gi;
+    var group1stRow = cc.groupsStartROW+rowOffset;
+    var dispGroupRow = allGroupsDisplay[rowOffset];
+    var valGroupRow  = allGroupsValues[rowOffset];
+    var groupParams  = dispGroupRow.slice(0,cc.groupStringsCOUNT)
+      .concat(valGroupRow.slice(
+        cc.groupStringsCOUNT,cc.groupStringsCOUNT+cc.groupValuesCOUNT
+      ));
+    let divSheetName = groupParams[0] || defaultDivSheetName;
+    defaultDivSheetName = divSheetName;
+    if (!divSheetNames.includes(divSheetName))
+      if (singleDivMODE && foundDivBlock)
+        break;      // single division block complete
+      else
+        continue;   // skip this divisional block since out of scope
+    else
+      foundDivBlock = true;
+    if (!grpBlocks[divSheetName])
+      	grpBlocks[divSheetName] = [];
     var grpParams = {};
-      for (var pi=0; pi<cc.groupParamsCOUNT; pi++) {
-        switch (pi) {    // from columns B..M in 1st row
-          case 0: grpParams.sheetName = perfSheetName; break;   // for completeness
-          case 1: grpParams.groupName = params[1]; break;
-          case 2: grpParams.groupFilter = params[2]; break;
-          case 3: grpParams.perfColumnTitle = params[3] || cc.chartYAxisTITLE; break;
-          case 4: grpParams.perfFormat = params[4] || undefined; break;
-          case 5: grpParams.perfColumnIndex = params[5] || undefined; break;
-          case 6: grpParams.filterRecentYears = params[6] || undefined; break;
-          case 7: grpParams.showDates = (params[7] == true); break;
-          case 8: grpParams.excludeHidden = (params[8] == true); break;
-          case 9: grpParams.stripIndex = (params[9] == true); break;
-          case 10: grpParams.disableDraw = (params[10] == true); break;
-          case 11: grpParams.countRunners = params[11]; break;
-          case 12: grpParams.chartDrawn = (params[12] == true); break; // unwise?
-        }
+    for (var pi=0; pi<cc.groupParamsCOUNT; pi++) {
+      switch (pi) {    // from columns A..M in 1st row
+        case 0: grpParams.sheetName = divSheetName; break;  // = groupParams[0];
+        case 1: grpParams.groupName = groupParams[1]; break;
+        case 2: grpParams.groupFilter = groupParams[2]; break;
+        case 3: grpParams.perfColumnTitle = groupParams[3] || cc.chartYAxisTITLE;
+          break;
+        case 4: grpParams.perfFormat = groupParams[4] || undefined; break;
+        case 5: grpParams.perfColumnIndex = groupParams[5] || undefined; break;
+        case 6: grpParams.filterRecentYears = groupParams[6] || undefined; break;
+        case 7: grpParams.showDates = (groupParams[7] == true); break;
+        case 8: grpParams.excludeHidden = (groupParams[8] == true); break;
+        case 9: grpParams.stripIndex = (groupParams[9] == true); break;
+        case 10: grpParams.disableDraw = (groupParams[10] == true); break;
+        case 11: grpParams.countRunners = groupParams[11]; break;
+        case 12: grpParams.chartDrawn = (groupParams[12] == true); break; // prev run?
       }
+    }
     grpParams.group1stRow = group1stRow;
-    let subRow = groupsSheet.getRange(group1stRow+1,1,1,cc.groupGenderCOL)
-      .getValues()[0];
-    grpParams.chartStartRow = subRow[0];                 // Col A (Start Row)
-    grpParams.groupGender = subRow[cc.groupGenderCOL-1]; // Col B (Gender)
-    grpParams.runnersRange = groupsSheet.getRange(
-      group1stRow+1,cc.runnersStartCOL,
-      cc.numRunnerROWS,grpParams.countRunners);
-    grpParams.groupRunners = (grpParams.countRunners > 0)
-      ? grpParams.runnersRange.getValues()
+    let subValRow = allGroupsValues[rowOffset+1];  // 2nd row in group
+    grpParams.chartStartRow = subValRow[0];      // from Col A
+    grpParams.groupGender   = subValRow[cc.groupGenderCOL-1]; // from Col B
+    var numRunners = Number(grpParams.countRunners) || 0;
+    grpParams.groupRunners = (numRunners > 0)
+      ? allGroupsValues.slice(rowOffset+1,rowOffset+1+cc.numRunnerROWS)
+          .map(function(r) {
+            return r.slice(startColINDEX,startColINDEX+numRunners);
+          })
       : [];
-    grpBlocks[perfSheetName].push(grpParams);
-
+    grpBlocks[divSheetName].push(grpParams);
   }
+  // ResumeCalcsOnGenerate(); // AVOID when perfSheetName is Leagues
   return grpBlocks;
 }
 
@@ -1207,7 +1280,7 @@ function GenerateChartsFromGroups(
   if (!groupsSheet) return;
   let groupsCount = CountGroups(groupsSheet);
 
-  // Stage 1: Identify blocks of groups (per sheet output) with parameters from Groups sheet
+  // Stage 1: Identify blocks of groups (per sheet output) with parameters from Divisions sheet
   let grpBlocks = ExtractBlocksOfGroups(groupsSheet,perfSheetNames,groupsCount);
   if (cc.debug)
     Logger.log('Pre-pass '+groupsCount+' charts spread across '+perfSheetNames.length+' separate division sheets');
@@ -1215,7 +1288,7 @@ function GenerateChartsFromGroups(
     if (!perfSheetNames.includes(perfSheetName))
       continue;   // split scope into separate tasks: two blocks per scope
     if (cc.debug)
-      Logger.log('Perf sheet: '+perfSheetName+' ['+grpBlocks[perfSheetName].length+' charts]');
+      Logger.log('Divisions sheet: '+perfSheetName+' ['+grpBlocks[perfSheetName].length+' charts]');
     let startIndex = grpBlocks[perfSheetName].findIndex(function(g) {
       return !g.disableDraw && !g.chartDrawn && g.groupName;
     });
@@ -1280,9 +1353,10 @@ function GenerateChartsFromGroups(
         {  
           Logger.log('Exiting loop and continuing chart generation beyond index, '+index+
             ' by re-triggering '+continueGenerate);
+          CleanupCoreBatch("Generate");   // of like triggers except this active
           ScriptApp.newTrigger(continueGenerate)
             .timeBased()
-            .after(10*1000) // resume in 10 seconds
+            .after(2*1000) // resume in 2 seconds
             .create();
         } else  // need to use split functions for a large club/family
           Logger.log('ERROR: Exiting since unable to continue chart generation beyond index, '+index+
@@ -1304,10 +1378,11 @@ function DivDrawnMayContinue(divSheet,nextBlock=null) {
     ? 'continuing to '+nextBlock+' division'
     : 'with no further division';
   Logger.log('All charts for '+divSheet+' drawn, '+mayContinue);
+  CleanupCoreBatch("Generate");   // clear any Generate triggers (except this)
   if (nextBlock)
     ScriptApp.newTrigger('Generate'+nextBlock+'BlockCharts')
       .timeBased()
-      .after(2000)
+      .after(3000)
       .create();
 }
 
@@ -1346,7 +1421,6 @@ function GenerateGenderBlockCharts() {
   props.deleteProperty(chainKey);   // asap, even if recursing on Batch
   if (allDivDrawn) {  // may recurse within 'Gender'
     DivDrawnMayContinue(divSHEET);
-    CleanupCoreBatch("Generate");   // clear all Generate triggers
     // ClearChartsDrawnStatus();    // For visibility, do NOT clear drawn status until following week
   }
 }
@@ -1383,11 +1457,11 @@ function ClearChartsDrawnStatus() {
 
 function GenBatchChartsFromGroups() {
   ColourLegendsInGroups();  // in case user has never done so nor rerun explicitly
-  CleanupCoreBatch("Generate"); // clear to go; avoid max triggers (leave GenBatch... in tact)
   ClearChartsDrawnStatus(); 
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   props.setProperty(chainKey,"true");   // chain serially over 4 divisions
+  CleanupCoreBatch("Generate");   // avoid max triggers - leave GenBatch scheduled
   ScriptApp.newTrigger('GenerateAgeGroupsBlockCharts')
     .timeBased()
     .after(2000)
