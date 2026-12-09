@@ -1,8 +1,8 @@
 // 1. Collated Distribution Router (Connects to sources mastered on CHArT5k Planet Hub)
 
 // 1a. All menu entry points (Ctrl-0..Ctrl-9)
-function ImportResultForEachRunner(eventDate) {    // also a scheduled trigger (default eventDate)
-  CHArT5kPlanet.ImportResultForEachRunner(eventDate);
+function ImportResultForEachRunner(e,eventDate) {    // also a scheduled trigger (default eventDate)
+  CHArT5kPlanet.ImportResultForEachRunner(e,eventDate);
 }
 function ImportResultsOnEventDate() {              // prompts for date from user to call 1a. ImportResult...
   CHArT5kPlanet.ImportResultsOnEventDate();
@@ -16,11 +16,11 @@ function CatchUpAllPositions() {                  // also triggered from 1d. DoA
 function ReprotectResultsSheetPerRunner() {        // also called from 1d. OnEdit...
   CHArT5kPlanet.ReprotectResultsSheetPerRunner();
 }
-function ColourLegendsInGroups() {                // potentially also called from GenBatch...
+function ColourLegendsInDivisions() {                // potentially also called from GenBatch...
   CHArT5kPlanet.ColourLegendsInGroups();
 }
-function GenBatchChartsFromGroups() {            // also a scheduled trigger after (series of) ImportResult...
-  CHArT5kPlanet.GenBatchChartsFromGroups();
+function ChartAllFromDivisions(e) {            // also a scheduled trigger after (series of) ImportResult...
+  CHArT5kPlanet.ChartAllFromDivisions(e);
 }
 function AddNewMember() {                // form entry to callback 1d. DoAddNewMember(formData)
   CHArT5kPlanet.AddNewMember();
