@@ -7,14 +7,14 @@
 / The primary five entry-point functions that are bound to macros & keys are:
 /   1.  Protect results for each runner (simplified to latest results only)
 /       (ProtectEachRunnerResultsSheets - Ctrl+Alt+Shift+4)
-/ 	2.  Colour legends in Groups (distinct for all males and females)
-/       (ColourLegendsInGroups          - Ctrl+Alt+Shift+5)
-/   3.  Generate charts from Groups (executed in 4 batches)
-/       (GenBatchChartsFromGroups       - Ctrl+Alt+Shift+6)
+/ 	2.  Colour legends in Divisions (distinct for all males and females)
+/       (ColourLegendsInDivisions       - Ctrl+Alt+Shift+5)
+/   3.  Chart all from Divisions (executed in 4 batches)
+/       (ChartAllFromDivisions          - Ctrl+Alt+Shift+6)
 /   4.  Append non-parkrun result
 /       (AppendNonParkrunResult)
-/   5.  Prepare App (for prototype and Web App, triggered after 3. Generate)
-/       (PrepareAppSheets)
+/   5.  Extract abstract for App (triggered after 3. Chart)
+/       (ExtractAbstractForApp)
 /---------------------------------------------------------------------------------------
  */
 
@@ -72,7 +72,7 @@ const cc = {
   meritFavEventRUNS: 50,  // threshhold for favoured Event venue for 2nd filtered trend chart
   sinceYearCELL: "G1",    // Runners cell identifies the start year for 3rd focussed chart
   meritNumRunsCELL: "H1", // threshhold of runners who merit a 3rd focussed trend chart
-  
+  planetNameCELL: "AB1",  // holds unique planet name (per star). - e.g. Mercury
   numRunsCELL: "F1",      // total number of events run on runner's Results sheet
   resultsTempAgeCatCELL: "G1",  // when DoB omitted initially, at least retain the Age Category temporarily
   resultTABLE: 'Event',   // First Header title in Results sheet
@@ -102,16 +102,17 @@ const cc = {
   trendsRecentROW: 45,    // row where recent Trends chart appears on runners' sheets (assumes favoured event ends at N43)
   trendsCOL: 14,          // column where Trends charts appear on runners' sheets (col. N)
   trendsBORDER: 2,        // number of pixels around extra Trends chart
-  offsetBORDER: 5,        // number pixels around Groups comparative charts
+  offsetBORDER: 5,        // number pixels around Divisions peer charts
   groupGenderCOL: 2,      // Group gender filter option (used in title also)
-  groupParamsCOUNT: 13,   // main header in Groups sheet (runner parameters start in col 3 below)
-  groupStringsCOUNT: 5,   // String parameters from Groups sheet up to and including Compare Format
+  groupParamsCOUNT: 13,   // main header in Divisions sheet (runner parameters start in col 3 below)
+  groupStringsCOUNT: 5,   // String parameters from Divisions sheet up to and including Compare Format
   groupValuesCOUNT: 8,    // ...with remaining parameters are numbers or boolean flags
-  chartDrawnCOL: 13,      // column M on Groups division sheet (dynamic tickbox)
+  chartDrawnCOL: 13,      // column M on Divisions division sheet (dynamic tickbox)
   chartCHAIN: 'chartCHAIN', // set property if chaining chart division generation
-  groupsSHEET: 'Divisions', // sheet with config of all peer charts generation
+  divsSHEET: 'Divisions', // sheet with config of all peer charts generation
   recentYRS: 2,           // filter comparison graphs based to most recent years only
   maxTimeSECS: 6*60,      // limit off 6 minutes per GAS script (governs need to batch)
+  earliestHOUR: 11,       // 11am is the earliest hour club report is expected
   chartCOL: 2,            // column B on any performances chart sheet
   chartColOFFSET: -2,     // column B from D on any performances chart sheet (e.g. for Leagues)
   trendColOFFSET: 12,     // column N from B on runner's own trend chart sheet
@@ -647,15 +648,15 @@ function onSelectionChange(e) {
 
     For maintenance needs, here is the hierarchy of functions for the comparative charts:
 
-      GenerateChartsFromGroups (across four Group sheets?)
+      GenerateChartsFromDivisions (across all four divisions sheets?)
         CountGroups (in all Blocks)
         ExtractBlocksOfGroups (in one or more divisional blocks)
         PauseCalcsOnGenerate
         // For each block of groups...
           // For each group required, related to same division sheet...
-            ClearGroupChartsOnSheet (e.g. Age Groups, unless continuing)
+            ClearDivChartsOnSheet (e.g. Age Groups, unless continuing)
             TransposeGroupRunners (per group)
-            GenerateGroupChartInSheet (if enough time)
+            GenerateDivChartInSheet (if enough time)
               FilterDatedGroupResults
                 CollateDatedGroupResults
               CopyGroupResultsToSheet
@@ -664,39 +665,39 @@ function onSelectionChange(e) {
               If max time would be exceeded for next chart
                 ResumeCalcsOnGenerate
                 CleanupCoreBatch (of any Generate triggers)
-                trigger -> GenerateChartsFromGroups (to continue same block)
+                trigger -> GenerateChartsFromDivisions (to continue same block)
         ResumeCalcsOnGenerate
       
       GenerateAgeGroupsBlockCharts (in isolation?)  
-        GenerateChartsFromGroups (Age-Groups)
+        GenerateChartsFromDivisions (Age-Groups)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Leagues)
             CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateLeaguesBlockCharts
       
       GenerateLeaguesBlockCharts (in isolation?) 
-        GenerateChartsFromGroups (Leagues)
+        GenerateChartsFromDivisions (Leagues)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Families)
             CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateFamiliesBlockCharts
 
       GenerateFamiliesBlockCharts (in isolation?)
-        GenerateChartsFromGroups (Families)
+        GenerateChartsFromDivisions (Families)
         // If all drawn in division and chained in batch series
           DivDrawnMayContinue (Gender)
             CleanupCoreBatch (of any Generate triggers)
             triggers -> GenerateGenderBlockCharts
 
       GenerateGenderBlockCharts (always as in isolation!)
-        GenerateChartsFromGroups (Gender)
+        GenerateChartsFromDivisions (Gender)
         // If all drawn in division
           DivDrawnMayContinue (with no more triggers)
             CleanupCoreBatch (of any Generate triggers)
             // Cancel chaining between divisions
   
-      GenBatchChartsFromGroups (in 4 serially chained divisions)
-        ColourLegendsInGroups
+      ChartAllFromDivisions (in 4 serially chained divisions)
+        ColourLegendsInDivisions
         ClearChartsDrawnStatus
           CountGroups (in all Blocks)
         // Establish chaining between divisions
@@ -704,7 +705,7 @@ function onSelectionChange(e) {
         triggers -> GenerateAgeGroupsBlockCharts (start of series)
 
       When any change of hex colour codes in the top Legends table...
-        ColourLegendsInGroups
+        ColourLegendsInDivisions
 /
 / ---------------------------------------------------------------------------
 */
@@ -1065,7 +1066,7 @@ function EmbedGroupResultsChart(
  *    @param {string} [perfSheetName="Leagues"] - The name of the sheet to retrieve and clear.
  *  @returns {Spreadsheet.Sheet} - the new/cleared sheet object.
  */
-function ClearGroupChartsOnSheet(
+function ClearDivChartsOnSheet(
   perfSheetName = "Leagues",
   index = 0)
 {
@@ -1131,7 +1132,7 @@ function TransposeGroupRunners(groupRunners) {
  *    @param {number} perfColumnIndex   - The index of the performance  (5 = F)
  *    @param {string} perfFormat        - The format to apply to performances
  */
-function GenerateGroupChartInSheet(
+function GenerateDivChartInSheet(
   perfSheet,chartTitle,runnersLegend,perfChartRow,
   showDates=false,excludeHidden=true,stripIndex=false,
   filterRecentYears,
@@ -1161,7 +1162,7 @@ function GenerateGroupChartInSheet(
 /**
  * Builds block (array) of group params (arrays) from Divisions sheet configuration..
  * Assume null for parameter (if empty) - see notes on Divisions sheet
- *    @param {Sheet} groupsSheet - e.g. for Divisions sheet in GAS spreadsheet
+ *    @param {Sheet} divisionsSheet - e.g. for Divisions config sheet in spreadsheet
  *    @param {Array of divisional sheets} - divSheetNames - typically one only
  *    @param {number} groupsCount - total # of groups in all divisional blocks
  *  @returns {Object} grpBlocks - with divisional sheet names as keys, each with
@@ -1170,7 +1171,7 @@ function GenerateGroupChartInSheet(
  *  - initially 'Age Groups' if col A completely empty (not so in template)
  */
 function ExtractBlocksOfGroups(
-  groupsSheet=cc.groupsSHEET,
+  divisionsSheet=cc.divsSHEET,
   divSheetNames,
   groupsCount)
 {
@@ -1179,8 +1180,8 @@ function ExtractBlocksOfGroups(
   const startColINDEX = cc.runnersStartCOL-1;
   // PauseCalcsOnGenerate();  // AVOID for Leagues because Rankings are nullified
   let totalRows = groupsCount*cc.numGroupROWS;
-  let lastCol = groupsSheet.getLastColumn();
-  let allGroupsRange = groupsSheet
+  let lastCol = divisionsSheet.getLastColumn();
+  let allGroupsRange = divisionsSheet
     .getRange(cc.groupsStartROW,1,totalRows,lastCol);
   let allGroupsDisplay = allGroupsRange.getDisplayValues();
   let allGroupsValues  = allGroupsRange.getValues();
@@ -1259,31 +1260,31 @@ function CleanupCoreBatch(
   }
 }
 
-function CountGroups(groupsSheet) {
-  let groupsEndRow = groupsSheet.getLastRow();
+function CountGroups(divisionsSheet) {
+  let groupsEndRow = divisionsSheet.getLastRow();
   let groupsCount = Math.floor(
     (groupsEndRow-cc.groupsStartROW+1)/cc.numGroupROWS);
   return groupsCount;
 }
 
 /**
- * Generates charts in performance sheets based on config in the Groups sheet.
+ * Generates charts in performance sheets based on config in the Divisions sheet.
  * Groups are organised into division blocks, each with a different target sheet - e.g Leagues
- *    @param {string} [groupsSheetName=cc.groupsSHEET] - existing sheet with Groups config
+ *    @param {string} [divisionsSheetName=cc.divsSHEET] - existing sheet with Groups config
  */
-function GenerateChartsFromGroups(
-  groupsSheetName = cc.groupsSHEET,
+function GenerateChartsFromDivisions(
+  divisionsSheetName = cc.divsSHEET,
   perfSheetNames = ['Age Groups','Leagues','Families','Gender'])
   // perfSheetNames = ['Age Groups'])    // test performance
 {
-  const groupsSheet = cv.activeSpreadsheet.getSheetByName(groupsSheetName);
-  if (!groupsSheet) return;
-  let groupsCount = CountGroups(groupsSheet);
+  const divisionsSheet = cv.activeSpreadsheet.getSheetByName(divisionsSheetName);
+  if (!divisionsSheet) return;
+  let groupsCount = CountGroups(divisionsSheet);
 
   // Stage 1: Identify blocks of groups (per sheet output) with parameters from Divisions sheet
-  let grpBlocks = ExtractBlocksOfGroups(groupsSheet,perfSheetNames,groupsCount);
+  let grpBlocks = ExtractBlocksOfGroups(divisionsSheet,perfSheetNames,groupsCount);
   if (cc.debug)
-    Logger.log('Pre-pass '+groupsCount+' charts spread across '+perfSheetNames.length+' separate division sheets');
+    Logger.log('Total of '+groupsCount+' charts spread across multiple separate division sheets');
   for (var perfSheetName in grpBlocks) {
     if (!perfSheetNames.includes(perfSheetName))
       continue;   // split scope into separate tasks: two blocks per scope
@@ -1298,7 +1299,7 @@ function GenerateChartsFromGroups(
       return g.chartDrawn;
     });
     // ONLY clear/clean a perf chart sheet if no charts have been drawn yet in this division
-    var perfSheet = ClearGroupChartsOnSheet(perfSheetName, anyDrawn ? 1 : 0);
+    var perfSheet = ClearDivChartsOnSheet(perfSheetName, anyDrawn ? 1 : 0);
     if (cc.debug && !anyDrawn)
       Logger.log('Cleared all charts from sheet, '+perfSheetName);
     PauseCalcsOnGenerate();   // halt calcs for large clubs to reduce recursion
@@ -1323,21 +1324,21 @@ function GenerateChartsFromGroups(
       let firstRunner = runnersLegend[0][0] || undefined;
       if (firstRunner === "#N/A")
         continue;   // skip to next chart if none in group
-      Logger.log('Group '+index+': # of runners: '+runnersLegend.length);
+      Logger.log('Div '+index+': # of runners: '+runnersLegend.length);
 
       // Stage 2b. Place Group performances data on sheet prior to creating Group chart
       let gender = (grpParams.groupGender && " " + grpParams.groupGender) || "";
       let filter = (grpParams.groupFilter && " ("+grpParams.groupFilter+")") || "";
       let chartTitle = grpParams.groupName+gender+filter
         +" "+grpParams.perfColumnTitle;
-      GenerateGroupChartInSheet(
+      GenerateDivChartInSheet(
         perfSheet,chartTitle,runnersLegend,grpParams.chartStartRow,
         grpParams.showDates,grpParams.excludeHidden,grpParams.stripIndex,
         grpParams.filterRecentYears,grpParams.perfColumnTitle,
         grpParams.perfColumnIndex,grpParams.perfFormat
       );
       grpParams.chartDrawn = true;
-      groupsSheet.getRange(grpParams.group1stRow,cc.chartDrawnCOL)
+      divisionsSheet.getRange(grpParams.group1stRow,cc.chartDrawnCOL)
         .setValue(grpParams.chartDrawn);    // tick 'Chart Drawn' box done
       if (index+1 == grpBlocks[perfSheetName].length)
         continue;
@@ -1388,7 +1389,7 @@ function DivDrawnMayContinue(divSheet,nextBlock=null) {
 
 function GenerateAgeGroupsBlockCharts() {
   const divSHEET = 'Age Groups';
-  let allDivDrawn = GenerateChartsFromGroups(cc.groupsSHEET,[divSHEET]);
+  let allDivDrawn = GenerateChartsFromDivisions(cc.divsSHEET,[divSHEET]);
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   if (allDivDrawn && props.getProperty(chainKey))
@@ -1397,7 +1398,7 @@ function GenerateAgeGroupsBlockCharts() {
 
 function GenerateLeaguesBlockCharts() {
   const divSHEET = 'Leagues';
-  let allDivDrawn = GenerateChartsFromGroups(cc.groupsSHEET,[divSHEET]);
+  let allDivDrawn = GenerateChartsFromDivisions(cc.divsSHEET,[divSHEET]);
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   if (allDivDrawn && props.getProperty(chainKey))
@@ -1406,7 +1407,7 @@ function GenerateLeaguesBlockCharts() {
 
 function GenerateFamiliesBlockCharts() {
   const divSHEET = 'Families';
-  let allDivDrawn = GenerateChartsFromGroups(cc.groupsSHEET,[divSHEET]);
+  let allDivDrawn = GenerateChartsFromDivisions(cc.divsSHEET,[divSHEET]);
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   if (allDivDrawn && props.getProperty(chainKey))
@@ -1415,21 +1416,27 @@ function GenerateFamiliesBlockCharts() {
 
 function GenerateGenderBlockCharts() {
   const divSHEET = 'Gender';
-  let allDivDrawn = GenerateChartsFromGroups(cc.groupsSHEET,[divSHEET]);
+  let allDivDrawn = GenerateChartsFromDivisions(cc.divsSHEET,[divSHEET]);
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   props.deleteProperty(chainKey);   // asap, even if recursing on Batch
   if (allDivDrawn) {  // may recurse within 'Gender'
     DivDrawnMayContinue(divSHEET);
-    // ClearChartsDrawnStatus();    // For visibility, do NOT clear drawn status until following week
+    // ClearChartsDrawnStatus();    // For visibility, do NOT clear drawn status until next week
+    let activeKey = 'Active_Chart_'+cv.activeSpreadsheetId;
+    if (props.getProperty(activeKey) === 'true') {
+      props.setProperty('Done_Chart_'+cv.activeSpreadsheetId,
+        new Date().toISOString());
+      props.deleteProperty(activeKey);
+    }
   }
 }
 
-function ColourLegendsInGroups(
-  sheetName=cc.groupsSHEET)
+function ColourLegendsInDivisions(
+  sheetName=cc.divsSHEET)
 {
-  var groupsSheet = cv.activeSpreadsheet.getSheetByName(sheetName);
-  var dataRange = groupsSheet.getDataRange();
+  var divisionsSheet = cv.activeSpreadsheet.getSheetByName(sheetName);
+  var dataRange = divisionsSheet.getDataRange();
   var values = dataRange.getValues();
   for (var gi=0; gi<values.length; gi++) {
     if (values[gi][1] === "Legend") {
@@ -1438,8 +1445,8 @@ function ColourLegendsInGroups(
         if (typeof hexValue === "string"
             && hexValue.match(/^#[0-9A-F]{6}$/gi))
         {
-          groupsSheet.getRange(gi+1,lj+1).setBackground(hexValue);
-          groupsSheet.getRange(gi+1,lj+1).setFontColor("#ffffff");  // TODO or #000000 for contrast?
+          divisionsSheet.getRange(gi+1,lj+1).setBackground(hexValue);
+          divisionsSheet.getRange(gi+1,lj+1).setFontColor("#ffffff");  // TODO or #000000 for contrast?
         }
       }
     }
@@ -1447,21 +1454,21 @@ function ColourLegendsInGroups(
 }
 
 function ClearChartsDrawnStatus() {
-  let groupsSheet = cv.activeSpreadsheet.getSheetByName(cc.groupsSHEET);
-  let groupsCount = CountGroups(groupsSheet);
+  let divisionsSheet = cv.activeSpreadsheet.getSheetByName(cc.divsSHEET);
+  let groupsCount = CountGroups(divisionsSheet);
   for (let gi=0; gi<groupsCount; gi++) {
     let group1stRow = cc.groupsStartROW+cc.numGroupROWS*gi;
-    groupsSheet.getRange(group1stRow,cc.chartDrawnCOL).setValue(false);
+    divisionsSheet.getRange(group1stRow,cc.chartDrawnCOL).setValue(false);
   }
 }
 
-function GenBatchChartsFromGroups() {
-  ColourLegendsInGroups();  // in case user has never done so nor rerun explicitly
+function ChartAllFromDivisions() {
+  ColourLegendsInDivisions();  // in case user has never done so nor rerun explicitly
   ClearChartsDrawnStatus(); 
   let props = PropertiesService.getScriptProperties();
   let chainKey = cc.chartCHAIN+cv.activeSpreadsheetId;
   props.setProperty(chainKey,"true");   // chain serially over 4 divisions
-  CleanupCoreBatch("Generate");   // avoid max triggers - leave GenBatch scheduled
+  CleanupCoreBatch("Generate");   // avoid max triggers - leave ChartAll scheduled
   ScriptApp.newTrigger('GenerateAgeGroupsBlockCharts')
     .timeBased()
     .after(2000)
@@ -1482,17 +1489,17 @@ function GetRelatedTabColor(
 /   The following definitions and functions support the generation of the Appsheet tables for the mobile App user
 /   There are two use-case heirarchies of functions:
 /
-/     1.  PrepareAppSheets (for all users?)
+/     1.  ExtractAbstractForApp (for all users?)
 /           GetOverview 
-/           GetPerfCharts
-//          for each Perf sheet block (e.g. Age Groups)...
-//            for each chart in group block....
+/           GetPeerCharts
+//          for each sheet block in Divisions sheet (e.g. Age Groups)...
+//            for each chart in division block....
 /               GetChartRange
 /               GetChartRunnersNames
 /
 /     2.  GetRunnerTrendCharts (for a user)
-//        for each user chart (on user result's sheet)...
-/           GetChartRange
+//          for each user chart (on user result's sheet)...
+/             GetChartRange
 /
 /  ---------------------------------------------------------------------------
 */
@@ -1525,38 +1532,94 @@ function GetChart(sheetName,chartId) {
 }
 
 /**
- * Validates if a trigger matches the expected profile type.
- *    @param {string} trigger name - e.g. 'PrepareAppSheets' for export to the Moon App!
+ * Validates if a trigger matches the expected profile type within the supplied triggers
+ *    @param {Array<trigger>} activeTriggers
+ *    @param {string} triggerName - e.g. 'ExtractAbstractForApp' for export to the Moon App!
  *    @param {string} eventType - Either "time-based" (default) or  starts "From spreadsheet".
- *  @return {boolean} True if matches, false otherwise.
+ *  @return {number} 0-based index if matches name & type, -1 otherwise.
  */
-function IsTriggerType(
-  triggerName,
-  eventType = "time-based")
+function FindTriggerMatch(activeTriggers,
+  triggerName,eventType = "time-based")
 {
   try {
-    let activeTriggers = ScriptApp.getProjectTriggers();
-    let triggerMatch = activeTriggers.find(t => t.getHandlerFunction() === triggerName);
-    if (triggerMatch) {
-      let source = triggerMatch.getTriggerSource();
-      if (eventType === "time-based" 
-          && source === ScriptApp.TriggerSource.CLOCK)
-        return true;
-      else
-        return (eventType.startsWith("From spreadsheet")
-          && source === ScriptApp.TriggerSource.SPREADSHEETS);
-    } else
-      return false;
+    let expectedSource = (eventType === "time-based")
+      ? ScriptApp.TriggerSource.CLOCK
+      : eventType.startsWith("From spreadsheet")
+        ? ScriptApp.TriggerSource.SPREADSHEETS
+        : null;
+    if (!expectedSource) return -1;
+    let matchIndex = activeTriggers.findIndex(function(t) {
+      return t.getHandlerFunction() === triggerName
+          && t.getTriggerSource() === expectedSource;
+    });
+    return (matchIndex >= 0) ? matchIndex : -1;
   } catch (e) {
-    return false; // Return false safely if properties are locked down
+    return -1;
   }
 }
+
+/**
+ * Extracts live trigger status and configured schedule metadata for the active Planet
+ * to include in the weekly Push payload to the Satellite spreadsheet.
+ *    @returns {Object} Map of handlerFunction -> { active, eventType, schedule, count }
+ */
+function GetExecSchedule() {
+  let props = PropertiesService.getScriptProperties();
+  let triggers = ScriptApp.getProjectTriggers();
+  let scheduleMap = {};
+  triggers.forEach(function(t) {
+    let handler = t.getHandlerFunction();
+    let eventType = String(t.getEventType());
+    let savedSched = props.getProperty('Exec_' + handler) || '';
+    if (!scheduleMap[handler]) {
+      scheduleMap[handler] = {
+        active: true,
+        eventType: eventType,
+        schedule: savedSched,
+        count: 1
+      };
+    } else {
+      scheduleMap[handler].count += 1;
+    }
+  });
+  return scheduleMap;
+}
+
+function FormatExecScheduleSummary(scheduleMap) {
+  let parts = [];
+  for (let handler in scheduleMap) {
+    let info = scheduleMap[handler];
+    let schedLabel = info.schedule ? ' (' + info.schedule + ')' : '';
+    let countLabel = info.count > 1 ? ' x' + info.count : '';
+    parts.push(handler + ': ☑' + schedLabel + countLabel);
+  }
+  return parts.length > 0 ? parts.join(' | ') : 'No active triggers';
+}
+
+const eventTRIGGERS = [
+  ["ImportSchedule","time-based","Import Exec","Import"],
+  ["ChartSchedule","time-based","Chart Exec","Chart"],
+  ["ExtractSchedule","time-based","Extract Exec","Extract"],
+  ["onEditDetectNeedToReprotect","From spreadsheet - On edit","Non-Parkruns?","Protect"]
+];
+
+const planetSLOTS = {   // import schedules
+  Mercury: 0,    // Family / Club Template assuming on a new Star tunnel (11:00)
+  Earth:   0,    // CHAMPION Parkrunners sandbox (11:00 < 30 mins)
+  Mars:    0.5,  // Cheltenham Tri Clubrunners (20+ members -> 11:30 < 30 mins)
+  Venus:   1.0,  // Christchurch Runners (40+ members -> 12:00 < 1 hr)
+  Neptune: 8.0,  // WHEELER Parkrunners (50+ members -> 1:00 1+ hrs?; no club)
+  Uranus:  6.5,  // Overton Harriers & AC (80+ members -> 17:30 ~1.5 hrs)
+  Saturn:  4.5,  // Witney Road Runners (150+ members -> 15:30 ~2 hrs)
+  Jupiter: 2.0   // Poole AC Parkrunners (200+ members -> 13:00 ~2.5 hrs)
+};
 
 /**
  * This updates the Overview sheet content after extracting the owner, spreadsheet Id and results sheet gids
  */
 function GetOverview() {
-  var overviewTable=[["Overview","Value"]];
+  var overviewTable=[["Overview","Value"]];  // single column of values mainly...
+  overviewTable.push(["Planet","=Runners!AB1"]);
   overviewTable.push(["Spreadsheet",cv.activeSpreadsheetName]);
   overviewTable.push(["SS Id",cv.activeSpreadsheetId]);
   let ownerEmail = cv.activeSpreadsheet.getOwner().getEmail();
@@ -1578,28 +1641,41 @@ function GetOverview() {
     let resultsSheetId = resultsSheet.getSheetId();
     overviewTable.push([resultsSheetIdHeader,resultsSheetId]);
   });
-  const triggerEvents = [
-    ["ImportResultForEachRunner","time-based","Imports Exec"],
-    ["GenBatchChartsFromGroups","time-based","Charts Exec"],
-    ["PrepareAppSheets","time-based","Export Exec"],
-    ["onEditDetectNeedToReprotect","From spreadsheet - On edit","Non-Parkruns?"]
-  ];
-  triggerEvents.forEach(([triggerFunction,triggerEvent,triggerLabel]) => {
-    let triggerExists = IsTriggerType(triggerFunction,triggerEvent);
-    overviewTable.push([triggerLabel,triggerExists]);
+  let triggers = ScriptApp.getProjectTriggers();
+  let props = PropertiesService.getScriptProperties();
+  let propTable = [];   // ...merged with 3 cols of property settings
+  eventTRIGGERS.forEach(([triggerFunction,triggerEvent,triggerLabel,propPhase]) => {
+    let matchedTrigger = FindTriggerMatch(triggers,triggerFunction,triggerEvent);
+    let triggerExists = (matchedTrigger >= 0);
+    let execSlot = props.getProperty('Exec_'+propPhase+
+      '_'+cv.activeSpreadsheetId) || '';
+    let isIdleAndScheduled = triggerExists &&
+      (props.getProperty('Active_'+propPhase+
+        '_'+cv.activeSpreadsheetId) !== 'true');
+    let doneTime = props.getProperty('Done_'+propPhase+
+      '_'+cv.activeSpreadsheetId) || '';
+    overviewTable.push([triggerLabel,triggerExists]);       // col. A & B
+    propTable.push([execSlot,isIdleAndScheduled,doneTime]); // & merge cols C..E
   });
+  let execScheduleMap = GetExecSchedule();
+  let showSchedule = FormatExecScheduleSummary(execScheduleMap);
+  Logger.log('Exec schedule: '+showSchedule);
   // "#" is derived from Runners! - assume =COUNTIF(Runners!K:K,TRUE)
   // "Ages Correct?" is in Runners!F1 (if all position caught up,if )
   // "Parkrun Group No." is in Runners! - assume J1
   // "Parkrun Domain" is in Runners! - assume D1
 
   let csv = overviewTable.map(row => row.join(',')).join('\n');
-  Logger.log(csv);
+  Logger.log(csv+'\n');
+  csv = propTable.map(row => row.join(',')).join('\n');
+    Logger.log(csv+'\n');
   let overviewSheet = cv.activeSpreadsheet.getSheetByName('Overview');
   // overviewSheet.clear();  // already exists in template and pre-formatted
   // let titleRange = overviewSheet.getRange(1,1,1,2);    // table header (below title) has 2 columns (for transposing)
   overviewSheet.getRange(1,1,overviewTable.length,overviewTable[0].length)
     .setValues(overviewTable);
+  overviewSheet.getRange(11,3,propTable.length,propTable[0].length)
+    .setValues(propTable);
 }
 
 /**
@@ -1608,14 +1684,14 @@ function GetOverview() {
  *    @param {string} runnerNameId - optional <first name>_<index>, e.g. Alan_13
  *  returns {Array of key pairs} selectPerfCharts - perf. charts of those with runner, otherwise all are options 
  */
-function GetPerformanceCharts(    // has 8 columns
+function GetPeerCharts(    // has 8 columns
   perfSheetNames = ['Age Groups','Leagues','Families','Gender'],
   runnerNameId)
   // runnerNameId ='Alan_13')   // for testing
 {
   let selectPerfCharts = {};
   let chartsTable = [["Charts","=Overview!B$3","","","","=COUNTA(A3:A)","=SUM(G3:G)",""]];
-  chartsTable.push(["Peer Chart","SS Id","Perf Gid","Perf Sheet","Range","Chart Id","#","Runners Ids"]);
+  chartsTable.push(["Peer Chart","SS Id","Div Gid","Div Sheet","Range","Chart Id","#","Runners Ids"]);
   perfSheetNames.forEach(perfSheetName => {
     let perfSheet = cv.activeSpreadsheet.getSheetByName(perfSheetName);
     if (perfSheet) {
@@ -1793,7 +1869,7 @@ function GetMyTrendsCharts(     // 5 (of 6) columns - Shared (6) unaffected
  * Updates the Shared column (Trends!F3:F) by matching each RunnerNameId
  * (in Trends!A3:A) against their email address (on Runners!D:D) and the active
  * spreadsheet's sharing permissions ("Owner", "Editor", "Viewer", or "Blocked").
- * May be called directly or via trigger at the end of PrepareAppSheets().
+ * May be called directly or via trigger at the end of ExtractAbstractForApp().
  */
 function UpdateTrendsSharing() {
   let trendsSheet = cv.activeSpreadsheet.getSheetByName('Trends');
@@ -1803,10 +1879,9 @@ function UpdateTrendsSharing() {
     .getRange(3, 1, lastTrendRow - 2, 1)
     .getValues()
     .map(r => r[0]);
-  const lastRunnerRow = cv.allRunnersSheet.getLastRow();
+  let numRunners = cv.allRunnersSheet.getLastRow()-cc.runnersStartROW+1;
   let runnerEmails = cv.allRunnersSheet
-    .getRange(cc.runnersStartROW,cc.emailCOL,
-      lastRunnerRow-cc.runnersStartROW+1,1)
+    .getRange(cc.runnersStartROW,cc.emailCOL,numRunners,1)
     .getValues()
     .map(r => r[0]);
   const hasAnyEmail = runnerEmails.some(Boolean);
@@ -1845,24 +1920,32 @@ function UpdateTrendsSharing() {
 }
 
 /**
- * This prepares the overview (for rank tables), # of trends charts for each member
- * with access status, and each comparative chart (for linking from the App) on a weekly basis
- * AFTER completed import series AND after successful generation of all of the comparative charts.
+ * This extracts the # of trends charts for each member with access status, each
+ * comparative peer chart (for linking from the App), and finally the completed
+ * overview (for rank tables, etc.), on a weekly basis AFTER completing the import series
+ * AND after successful generation of all of the peer charts.
  */
-function PrepareAppSheets() {
+function ExtractAbstractForApp() {
   PauseCalcsOnGenerate();   // suppress calcs during the abstract extract (for large clubs)
   try {
-    GetOverview();          // 1. all members, parkrun group, tunnel, etc.
-    GetMyTrendsCharts();    // 2. with # of runs & charts per member
-    GetPerformanceCharts(); // 3. in 4 divisions: e.g 7 Leagues, 8 Age Groups
-    UpdateTrendsSharing();  // 4. with Shared access via email
+    GetMyTrendsCharts();    // 1. with members, # of runs & charts per member
+    GetPeerCharts();        // 2. in 4 divisions: e.g 7 Leagues, 8 Age Groups
+    UpdateTrendsSharing();  // 3. with Shared access via email
+    let props = PropertiesService.getScriptProperties();  // 4. Active -> Done
+    let activeKey = 'Active_Extract_'+cv.activeSpreadsheetId;
+    if (props.getProperty(activeKey) === 'true') {
+      props.setProperty('Done_Extract_'+cv.activeSpreadsheetId,
+        new Date().toISOString());
+      props.deleteProperty(activeKey);
+    }
+    GetOverview();          // 5. stats, tunnel, and all Done status finally
   } finally {
     ResumeCalcsOnGenerate();  // resume calcs (if paused), even if error
   }
 }
 
 /*
-/   The following support automation of ramp-up of new Groups and new members:
+/   The following support automation of ramp-up of new clubs and new members:
 //
 /   1.  EstimateDoBs (macro: where DoB omitted on new member)
 //        Assume HoldAgeCategoryInAbsenceofDoB (in GCRCode.gs) during new member 
@@ -2315,55 +2398,104 @@ function MeritExtraTrendsCharts(
   }
 }
 
-/**
- * AUTOMATED TRIGGER INITIALIZATION (Runs in the Central Hub)
- * Called during the 'InstantiateGroupSpreadSheet' phase.
- */
-function SetupPlanetTriggers(targetSpreadsheetId) {
-  // 1. Open the specific Planet script context to deploy triggers directly into it
-  // Note: Triggers must be created within the execution scope of the target sheet.
-  
-  // 2. Calculate the staggered hour and minute based on the unique Spreadsheet ID
-  // This guarantees an even, deterministic distribution (Max 20 per hour)
-  var score = targetSpreadsheetId.split('')
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  var slotIndex = score % 20; // 20 structural slots
-  var minutesBase = slotIndex * 15; // 0, 15, 30, 45 minute marks
-  var hourOffset = Math.floor(minutesBase / 60);
-  var staggeredHour = 11 + hourOffset; // Automatically distributes between 11 AM and 4 PM
-  var staggeredMinute = minutesBase % 60;
+// 1. Weekly importing phase starts, although scheduled by SetWeeklyPlanetSchedule MUST be defined in TunnelCode.gs
+//    Triggers a series of importing (given the 6 min. max) for all runners
+// function ImportSchedule() NOT defined here!
 
-  // 3. Programmatically clear any accidental pre-existing triggers to prevent duplicates
-  var currentTriggers = ScriptApp.getProjectTriggers();
-  for (var i = 0; i < currentTriggers.length; i++) {
-    ScriptApp.deleteTrigger(currentTriggers[i]);
+// 2. Weekly Charting phase starts, as scheduled by SetWeeklyPlanetSchedule
+//    Triggers a series of charting (given 6 min. max) for each Division block
+function ChartSchedule() {
+  PropertiesService.getScriptProperties()
+    .setProperty('Active_Chart_'+cv.activeSpreadsheetId,'true');
+  ChartAllFromDivisions();
+}
+
+// 3. Weekly Extracting phase starts, as scheduled by SetWeeklyPlanetSchedule
+//    Push from Planet SS aligned with Pull by Meteor SS for the Moon App
+function ExtractSchedule() {
+  PropertiesService.getScriptProperties()
+    .setProperty('Active_Extract_'+cv.activeSpreadsheetId,'true');
+  ExtractAbstractForApp();
+}
+
+function SplitTime(hoursDiff=1) {
+  // assume in 0.25 = 15 min intervals, e.g. 6.75
+  let hourSplit = Math.floor(hoursDiff);
+  let minSplit  = Math.round((hoursDiff - hourSplit) * 60);
+  return [hourSplit,minSplit];
+}
+
+function MinMinString(minValue) {
+  let minString = String(minValue).padStart(2,'0'); // 0 -> "00", 30 -> "30"
+  return minString;
+}
+
+function SchedulePhase(planet,startTime,
+  phase='Import')   // as 1st - also applicable to 2nd 'Chart' and 3rd 'Extract'
+{
+  if (startTime >= 23) {
+    throw new Error('Saturday schedule overflow ('+startTime+
+      'h >= 23:00) for planet, "'+planet+'" — allocate to a new Star tunnel!');
   }
-
-  // 4. DEPLOY TRIGGER 1: Weekly Import Loop (Staggered to prevent clashes)
-  ScriptApp.newTrigger('ImportResultForEachRunner')
+  let [startHour,startMin] = SplitTime(startTime);
+  let startMinMin = MinMinString(startMin);
+  ScriptApp.newTrigger(phase+'Schedule')  // in TunnelCode.gs
            .timeBased()
            .onWeekDay(ScriptApp.WeekDay.SATURDAY)
-           .atHour(staggeredHour)
-           .nearMinute(staggeredMinute)
+           .atHour(startHour)
+           .nearMinute(startMin)
            .create();
+  PropertiesService.getScriptProperties()
+    .setProperty('Exec_'+phase+'_'+cv.activeSpreadsheetId,
+      "Saturday "+startHour+":"+startMinMin);
+  Logger.log('Scheduled "'+phase+'Schedule" trigger for planet, "'+
+    planet+'" to start on Saturday at '+startHour+':'+startMinMin);
+}
 
-  // 5. DEPLOY TRIGGER 2: Weekly Generate Divisional Charts (e.g., 2 hours after main import?)
-  ScriptApp.newTrigger('GenBatchChartsFromGroups')
-           .timeBased()
-           .onWeekDay(ScriptApp.WeekDay.SATURDAY)
-           .atHour(staggeredHour + 2)
-           .nearMinute(staggeredMinute)
-           .create();
-
-  // 6. DEPLOY TRIGGER 3: Push to Prepare App Sheets, aligned to Pull on the Moon
-  ScriptApp.newTrigger('PrepareAppSheets')
-           .timeBased()
-           .onWeekDay(ScriptApp.WeekDay.SATURDAY)
-           .atHour(staggeredHour + 4)
-           .nearMinute(0)
-           .create();
-           
-  Logger.log('Successfully deployed automated triggers for Planet. Scheduled hour: ' + staggeredHour + ':' + staggeredMinute);
+/**
+ * Establish the weekly trigger schedules for the current spreadsheet (referred to as a Planet, e.g. Earth).
+ * This includes ImportSchedule within TunnelCode.gs preceding follow-up schedules for
+ * ChartSchedule and ExtractSchedule.
+ */
+function SetWeeklyPlanetSchedule() {
+  let numRunners = cv.allRunnersSheet.getLastRow()-cc.runnersStartROW+1;
+  // 0. Prepare by deleting existing schedules to avoid duplicate schedules
+  let currentTriggers = ScriptApp.getProjectTriggers();
+  eventTRIGGERS.forEach(([triggerFunction,triggerEvent]) => {
+    let triggerIndex = FindTriggerMatch(currentTriggers,
+      triggerFunction,triggerEvent);
+    if (triggerIndex >= 0)
+      ScriptApp.deleteTrigger(currentTriggers[triggerIndex]);
+  });
+  // 1. Import Schedule
+  let planet = cv.allRunnersSheet.getRange(cc.planetNameCELL)
+    .getValue().trim();
+  let startTime = cc.earliestHOUR+
+    planetSLOTS[planet]; // unique time slot for planet on the Sun (or same star)
+  if (!(planet in planetSLOTS)) {
+    throw new Error('Unknown planet name, "'+planet+'" in '+cc.planetNameCELL);
+  }
+  SchedulePhase(planet,startTime,'Import'); // NB: 'ImportSchedule' in TunnelCode.gs
+  // 2. Chart Schedule
+  const postImportMINS = (numRunners<25)
+    ? 0.5 // 30 mins preceding 2. ChartSchedule
+    : (numRunners<50)
+      ? 1.0 // 1 hr
+      : (numRunners<100)  // small club
+        ? 1.5
+        : (numRunners<175)
+          ? 2.0
+          : 2.5;
+  startTime += postImportMINS;
+  SchedulePhase(planet,startTime,'Chart');
+  // 3. Extract Schedule;
+  const postChartMINS = (numRunners<100)    // small club   
+    ? 0.5 // 30 mins preceding 3. ExtractSchedule
+    : (numRunners<175)
+      ? 1.0   // < 1 hr - e.g. Witney Roadrunners
+      : 1.5   // < 1.5 hrs - e.g. Poole AC
+  startTime += postChartMINS;
+  SchedulePhase(planet,startTime,'Extract');      
 }
 
 // Surplus extras may be useful
