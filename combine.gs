@@ -35,10 +35,10 @@ function onOpen(event) {
       'ReprotectResultsSheetPerRunner')
     .addItem("Colour legends in Divisions"+
       "\u00A0".repeat(18)+"Ctrl+Alt+Shift+5",
-      'ColourLegendsInGroups')
-    .addItem("Generate charts from Divisions"+
+      'ColourLegendsInDivisions')
+    .addItem("Chart all from Divisions"+
       "\u00A0".repeat(11)+"Ctrl+Alt+Shift+6",
-      'GenBatchChartsFromGroups')
+      'ChartAllFromDivisions')
     .addSeparator()
     .addItem("Add new member"+
       "\u00A0".repeat(35)+"Ctrl+Alt+Shift+7",
