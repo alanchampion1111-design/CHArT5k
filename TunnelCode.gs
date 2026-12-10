@@ -930,7 +930,7 @@ async function GetEventsResults(eventDate) {
       else
         Logger.log('WARNING: Club report not yet produced for event date, '+effectiveDate);
     } else
-      Logger.log('ERROR: Club report format may have changed');
+      Logger.log('ERROR: Club report interrupted (re: Captcha) or format may have changed ');
   } else
     Logger.log('WARNING: No defined group OR consolidated report for date exists;'+
       ' thus checking all runners individually');
@@ -987,8 +987,8 @@ async function ImportRunnerResult(index,runners,eventDate,eventsResults) {
 }
 
 /**
- *  This triggered function gets called recursively and needs cleaned out whereas The primary caller
- *  ImportResultForEachRunner is scheduled trigger than needs to be preserved.
+ *  This triggered function gets called recursively with the same date determined
+ * by the primary caller, ImportResultForEachRunner
  */
 function ReImportResultForEachRunner(
   eventDate = undefined)  // undefined means always continue with precedent import date
@@ -999,11 +999,11 @@ function ReImportResultForEachRunner(
 
 /**
  *  Imports the latest results for each of member runners from Parkrun site,
- *  potentially on a specific date (if scheduled or missed), otherwise the latest is assume
+ *  potentially on a specific date (if scheduled or missed), otherwise the latest is assumed
  */
 function ImportResultForEachRunner(
   // potentially import missing results for a date = e.g. '27/12/2025' or '01/01/2026'
-  eventDate = undefined)  // undefined means latest Saturday - return to this state otherwise
+  eventDate = undefined)  // start with latest Saturday or continue with previous date
 {
   var date;
   if (typeof eventDate === 'object' && eventDate !== null && 'authMode' in eventDate)   // activated by trigger
@@ -1053,6 +1053,13 @@ function ImportResultForEachRunner(
         return promise
           .then(() => {
             CleanupImportBatch(reImportResultsFN);
+            let props = PropertiesService.getScriptProperties();
+            let activeKey = 'Active_Import_'+tv.activeSpreadsheetId;
+            if (props.getProperty(activeKey) === 'true') {
+              props.setProperty('Done_Import_'+tv.activeSpreadsheetId,
+                new Date().toISOString());
+              props.deleteProperty(activeKey);
+            }
             if (tc.debug)
               Logger.log('Completed number of imports ('+tv.numImports+')')
           })
@@ -1060,7 +1067,7 @@ function ImportResultForEachRunner(
             if (esc === 'Avoid timeout') {
               ScriptApp.newTrigger(reImportResultsFN)
                 .timeBased()
-                .after(10*1000) // resume in 10 seconds
+                .after(2*1000) // resume in 2 seconds
                 .create();
             } else {
               throw esc;
@@ -1076,7 +1083,15 @@ function ImportResultForEachRunner(
     Logger.log('Number of results imported/updated: '+tv.numImports+
       ' (out of '+numWhoRan+' who ran on '+eventDate+')');
     return CloseChromeBrowser();
-  });
+  });  
+}
+
+// 1. Weekly importing phase starts, as scheduled by SetWeeklyPlanetSchedule (in CoreCode.gs)
+//    Triggers a series of importing (given the 6 min. max) for all runners
+function ImportSchedule() {
+  PropertiesService.getScriptProperties()
+    .setProperty('Active_Import_'+cv.activeSpreadsheetId,'true');
+  ImportResultForEachRunner();
 }
 
 /**
@@ -1086,26 +1101,28 @@ function ImportResultForEachRunner(
  */
 function ImportResultsOnEventDate() {
   const edRegexp = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
-  const edPlace = tc.parkrunDateFORMAT;   // dd/MMM/yyyy on parkrun site
+  const edPlace = tc.parkrunDateFORMAT;   // dd/MM/yyyy on parkrun site
   const ui = SpreadsheetApp.getUi();
   const formTitle = 'Import Results on Event Date';
   const formDesc = 'This imports the result for any member who ran on a particular date.';
   const formAction = 'Import';
   const formHandler = 'ImportResultForEachRunner';
   const formHTML = '\n'+
-    '<form onsubmit="if(!document.getElementById(\'eventDate\').checkValidity()) {'+
-    '    document.getElementById(\'eventDate\').focus();return false;}">\n'+
+    '<form id="eventForm">\n'+
     '  <div>'+formDesc+'</div><br>\n'+
     '  <label>Date of parkrun event:\t</label>\n'+
-    '    <input type="text" id="eventDate" pattern="'+edRegexp.source+'" placeholder="'+edPlace+'"><br><br>\n'+
-    '  <input type="submit" id="submitButton" value="'+formAction+'"\n'+
-    '    onclick="document.getElementById(\'submitButton\').disabled=true;\n'+
-    '      document.getElementById(\'submitButton\').value=\'Processing...\';\n'+
-    '    google.script.run.withSuccessHandler(function() { google.script.host.close(); }).'+
-          formHandler+'(document.getElementById(\'eventDate\').value)">\n'+
+    '    <input type="text" id="eventDate" required pattern="'+
+            edRegexp.source+'" placeholder="'+edPlace+'"><br><br>\n'+
+    '  <input type="button" id="submitButton" value="'+formAction+'"\n'+
+    '    onclick="var inp=document.getElementById(\'eventDate\');\n'+
+    '      if(!inp.checkValidity()) {inp.reportValidity();inp.focus();return;}\n'+
+    '      this.disabled=true; this.value=\'Processing...\';\n'+
+    '      google.script.run.withSuccessHandler(function()'+
+              '{ google.script.host.close(); }).'+
+              formHandler+'(inp.value)">\n'+
     '  <input type="button" value="Cancel"\n'+
     '    onclick="google.script.host.close()">\n'+
-    '  </form>\n';
+    '</form>\n';
   var form = ui.showModalDialog(HtmlService.createHtmlOutput(formHTML),formTitle);
   // return eventDate;  // an array of 1 value?
   // callback with eventDate (string) from form
@@ -1275,7 +1292,7 @@ function CreateRunnerResultsSheet(
 /           CopyResultForRunner (ALL results from page)
 /           PasteAllResultsForRunner (chronologically in cs)
 /             CleanValue
-/             FormatDate (TODO: potentially redundant)
+/             FormatDate
 /             PrepareResultRow
 /             AppendAllResults
 /           ResumeCalcsOnCapture (if a large club)
@@ -1301,7 +1318,7 @@ function CreateRunnerResultsSheet(
 /           CopyResultForRunner (ALL results from page)
 /           PasteAllResultsForRunner (chronologically in fs)
 /             CleanValue
-/             FormatDate (potentially redundant)
+/             FormatDate
 /             PrepareResultRow
 /             AppendAllResults
 //        If DoB unknown
@@ -1317,8 +1334,8 @@ function CreateRunnerResultsSheet(
 /         FindRunnerIndex (matching parkrunner Id)
 /         If runner found in Runners table matching DoB on the form...
 /           ...delete runner's results page
-/           ...delete ruuner's (indexed) row in Runners table
-/           ...rename runners (indexed) sheets below that
+/           ...delete runner's (indexed) row in Runners table
+/           ...rename runner's (indexed) sheets below that deleted
 /
 */
 
