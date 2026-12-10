@@ -32,7 +32,7 @@
     "macros": [
       {
         "menuName": "Generate all charts from Divisions (in one batch)",
-        "functionName": "GenerateChartsFromGroups"
+        "functionName": "GenerateChartsFromDivisions"
       },
       {
         "menuName": "Generate A. Age-Groups division charts",
@@ -52,7 +52,11 @@
       },
       {
         "menuName": "Extract abstract for App",
-        "functionName": "PrepareAppSheets"
+        "functionName": "ExtractAbstractForApp"
+      },
+      {
+        "menuName": "Set Weekly Planet Schedule",
+        "functionName": "SetWeeklyPlanetSchedule"
       },
       {
         "menuName": "Who merits extra trends charts?",
