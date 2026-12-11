@@ -3,6 +3,7 @@
 const workSHEET = "https://docs.google.com/spreadsheets/d/";  // works if shared
 const parkrunGroupReportURL =  // open access
   "https://www.parkrun.com/results/consolidatedclub/?clubNum=";
+const viewSS = "/view?rm=minimal";
 
 /**
  * Global App Tables (Owner protected except Devices is open to all)
@@ -21,6 +22,7 @@ const TABLES = {
  */
 const COL_MASTER = {
   READY: "Ready",             // initial results imported? (with About 1-liner in Note)
+  // PLANET_NAME: "Planet",      // unique per tunnel for timing slot
   GROUP_NAME: "Spreadsheet",  // configured Group spreadsheet (with About desc in Note )
   SS_ID: "SS Id",             // ...with its unique linkable Google worksheet id,
   OWNER: "Owner",             // ...eventual ownership transferred from founder
@@ -35,13 +37,13 @@ const COL_MASTER = {
 };
 
 /**
- * Group Sheet Table Headers (for ALL comparative Chart Sheets in Group, in 4 sets of divisions, perhaps up to ~20 per set)
+ * Group Sheet Table Headers (for ALL Peer Chart Sheets in Division, in 4 sets of divisions, perhaps up to ~20 per set)
  */
 const COL_GROUP = {
-  CHART_NAME: "Performance Chart",  // name indicates division by Grade/Junior/Senior etc.
+  CHART_NAME: "Peer Chart",  // name indicates division by Grade/Junior/Senior etc.
   SS_ID: "SS Id",                 // within unique linkable Google worksheet id,
-  TARGET_GID: "Perf Gid",         // links to a single Group chart
-  PERF_SHEET: "Perf Sheet",       // categorised under Age Groups, Leagues, etc. 
+  TARGET_GID: "Div Gid",         // links to a single Group chart
+  PERF_SHEET: "Div Sheet",       // categorised under Age Groups, Leagues, etc. 
   CELL_RANGE: "Range",            // used to direct App user to a location on the sheet
   CHART_ID: "Chart Id",           // for highlighting App user line? (or for copying)
   COUNT: "#",                     // No. of runners listed on chart
@@ -58,7 +60,8 @@ const COL_MEMBER = {
   SS_ID: "SS Id",             // B: composite set covers all Groups (SS Id 
   RESULTS_GID: "Results Gid", // C: automatic from Runner Id (as sheet name) in SS Id
   COUNT: "#",                 // D: No. of results per member
-  SHARED: "Shared"            // E: Viewer/Commenter/Editor with Google-valid email address
+  NUM_CHARTS: "Charts",       // E: No. of charts that exists per runner
+  SHARED: "Shared"            // F: Viewer/Commenter/Editor with Google-valid email address
 };
 
 /**
@@ -80,10 +83,11 @@ const COL_DEVICE = {          // row only exists per actual App user
  * Target Table/Chart Cell Location
  */
 const VIEWPORTS = {
-  TRENDS_OVERALL: "N2:P20",     // trend chart location fixed within each runner's results sheet
-  TRENDS_RECENT: "N22:P40",     // trend chart below, focussed on past year (if one exists)
-  RANKINGS_CURRENT: "A8:K109",   // current age-graded table in Rankings sheet location
-  RANKINGS_BEST: "A111:K212",    // best-ever age-graded table (based on max  100 runners in Rankings)
+  TRENDS_OVERALL: "N3:O22",     // trend chart (below header) within each runner's results sheet
+  TRENDS_VENUE:   "N24:O43",    // venue trend chart for runner's most popular (unless all same event)
+  TRENDS_RECENT:  "N45:O64",    // trend chart (since 2025?) for those with over 100/150 runs (if exists)
+  RANKINGS_CURRENT: "A8:K230",  // current age-graded table in Rankings sheet location
+  RANKINGS_BEST: "A231:K453",   // best-ever age-graded table (based on max  230 runners in Rankings)
 };
 
 /**
@@ -292,16 +296,18 @@ function saveDeviceProfile(deviceId, groupName, ssId, runnerId, resultsGidMode) 
       if (lookupSheet) {
         var lData = lookupSheet.getDataRange().getValues();
         var mHeaders = lData[0]; // First row contains text header values
-        var idxMemberRunnerId = mHeaders.indexOf(COL_MEMBER.RUNNER_ID);
-        var idxMemberSsId     = mHeaders.indexOf(COL_MEMBER.SS_ID);
-        var idxMemberGid      = mHeaders.indexOf(COL_MEMBER.RESULTS_GID);
-        var idxMemberNumRuns  = mHeaders.indexOf(COL_MEMBER.COUNT);
-        var idxMemberShared   = mHeaders.indexOf(COL_MEMBER.SHARED);
+        var idxMemberRunnerId   = mHeaders.indexOf(COL_MEMBER.RUNNER_ID);
+        var idxMemberSsId       = mHeaders.indexOf(COL_MEMBER.SS_ID);
+        var idxMemberGid        = mHeaders.indexOf(COL_MEMBER.RESULTS_GID);
+        var idxMemberNumRuns    = mHeaders.indexOf(COL_MEMBER.COUNT);
+        var idxMemberNumCharts  = mHeaders.indexOf(COL_MEMBER.NUM_CHARTS);
+        var idxMemberShared     = mHeaders.indexOf(COL_MEMBER.SHARED);
         for (var i = 1; i < lData.length; i++) {
           if (lData[i][idxMemberRunnerId].toString().trim() == cleanRunnerId && 
               lData[i][idxMemberSsId].toString().trim() == ssId) {
-            resultsGid = lData[i][idxMemberGid];
-            numRuns = lData[i][idxMemberNumRuns]; 
+            var resultsGid = lData[i][idxMemberGid];
+            var numRuns = lData[i][idxMemberNumRuns]; 
+            var numCharts = lData[i][idxMemberNumCharts]; 
             var sharedRole = lData[i][idxMemberShared]
               ? lData[i][idxMemberShared].toString().trim()
               : "";
@@ -377,9 +383,13 @@ function getTrendsRouting(ssActive,ssIdKey,runnerId) {
           var lastResultRow = 2+dData[d][idxCount]; // skip to this row
           if (savedGid) {
             trendsList = {
-              overallUrl: workSHEET + ssIdKey + "/view?gid=" + savedGid + "&range=" + VIEWPORTS.TRENDS_OVERALL + "&viewport=focussed",
-              recentUrl: workSHEET + ssIdKey + "/view?gid=" + savedGid + "&range=" + VIEWPORTS.TRENDS_RECENT + "&viewport=focussed",
-              resultsUrl: workSHEET + ssIdKey + "/view?gid=" + savedGid +
+              overallUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + savedGid 
+                + "&range=" + VIEWPORTS.TRENDS_OVERALL + "&viewport=focussed",
+              venueUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + savedGid 
+                + "&range=" + VIEWPORTS.TRENDS_VENUE + "&viewport=focussed",
+              recentUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + savedGid
+                + "&range=" + VIEWPORTS.TRENDS_RECENT + "&viewport=focussed",
+              resultsUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + savedGid +
                 "&range=A" + lastResultRow.toString() +
                 ":L" + lastResultRow.toString() +
                 "&viewport=focussed"
@@ -424,7 +434,7 @@ function getChartsRouting(ssActive,ssIdKey,runnerId,groupTableName) {
             name: name,
             grouping: sectionGroup,
             showLink: showLinkIcon,
-            url: workSHEET + ssIdKey + "/view?gid=" + targetGid + "&range=" + cellRange + "&viewport=focussed"
+            url: workSHEET+ssIdKey+viewSS+ "&gid=" + targetGid + "&range=" + cellRange + "&viewport=focussed"
           });
         }
       }
@@ -451,12 +461,14 @@ function getRankingsRouting(ssActive,ssIdKey) {
       if (mData[i][idxMasterSsId] === ssIdKey) {
         groupTableName = mData[i][idxMasterGroup];  // TODO: may need to strip & AC and perhaps Club/Parkrunner
         rankingsList = {
-          currentUrl: workSHEET + ssIdKey + "/view?gid=" + mData[i][idxRankingsGid] + "&range=" + VIEWPORTS.RANKINGS_CURRENT + "&viewport=focussed",
-          bestEverUrl: workSHEET + ssIdKey + "/view?gid=" + mData[i][idxRankingsGid] + "&range=" + VIEWPORTS.RANKINGS_BEST + "&viewport=focussed",
-          summaryUrl: workSHEET + ssIdKey + "/view?gid=" + mData[i][idxRunnersGid],          
-          challengeUrl: workSHEET + ssIdKey + "/view?gid=" + mData[i][idxChallengesGid],
-          latestUrl: workSHEET + ssIdKey + "/view?gid=" + mData[i][idxLatestGid],
-          parkrunClubUrl:parkrunGroupReportURL+mData[i][idxParkrunClub]   // external to spreadsheet
+          currentUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + mData[i][idxRankingsGid]
+            + "&range=" + VIEWPORTS.RANKINGS_CURRENT + "&viewport=focussed",
+          bestEverUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + mData[i][idxRankingsGid]
+            + "&range=" + VIEWPORTS.RANKINGS_BEST + "&viewport=focussed",
+          summaryUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + mData[i][idxRunnersGid],          
+          challengeUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + mData[i][idxChallengesGid],
+          latestUrl: workSHEET+ssIdKey+viewSS+ "&gid=" + mData[i][idxLatestGid],
+            parkrunClubUrl:parkrunGroupReportURL+mData[i][idxParkrunClub]   // external to spreadsheet
         };
         break;
       }
