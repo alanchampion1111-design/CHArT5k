@@ -1649,13 +1649,16 @@ function GetOverview() {
     let triggerExists = (matchedTrigger >= 0);
     let execSlot = props.getProperty('Exec_'+propPhase+
       '_'+cv.activeSpreadsheetId) || '';
-    let isIdleAndScheduled = triggerExists &&
-      (props.getProperty('Active_'+propPhase+
-        '_'+cv.activeSpreadsheetId) !== 'true');
-    let doneTime = props.getProperty('Done_'+propPhase+
-      '_'+cv.activeSpreadsheetId) || '';
+    let isActive = props.getProperty('Active_'+propPhase+
+        '_'+cv.activeSpreadsheetId) === 'true';
+    let rawDone = props.getProperty('Done_'+ propPhase+
+        '_'+cv.activeSpreadsheetId);
+    let doneTime = rawDone    // format more readable as
+      ? Utilities.formatDate(new Date(rawDone),
+          Session.getScriptTimeZone(),'dd/MM HH:mm')
+      : '';
     overviewTable.push([triggerLabel,triggerExists]);       // col. A & B
-    propTable.push([execSlot,isIdleAndScheduled,doneTime]); // & merge cols C..E
+    propTable.push([execSlot,isActive,doneTime]);     // & merge cols C..E
   });
   let execScheduleMap = GetExecSchedule();
   let showSchedule = FormatExecScheduleSummary(execScheduleMap);
@@ -2447,7 +2450,7 @@ function SchedulePhase(planet,startTime,
            .create();
   PropertiesService.getScriptProperties()
     .setProperty('Exec_'+phase+'_'+cv.activeSpreadsheetId,
-      "Saturday "+startHour+":"+startMinMin);
+      "Sat "+startHour+":"+startMinMin);
   Logger.log('Scheduled "'+phase+'Schedule" trigger for planet, "'+
     planet+'" to start on Saturday at '+startHour+':'+startMinMin);
 }
