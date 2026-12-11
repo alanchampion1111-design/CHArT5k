@@ -1690,7 +1690,7 @@ function GetPeerCharts(    // has 8 columns
   // runnerNameId ='Alan_13')   // for testing
 {
   let selectPerfCharts = {};
-  let chartsTable = [["Charts","=Overview!B$3","","","","=COUNTA(A3:A)","=SUM(G3:G)",""]];
+  let chartsTable = [["Charts","=Overview!B$4","","","","=COUNTA(A3:A)","=SUM(G3:G)",""]];
   chartsTable.push(["Peer Chart","SS Id","Div Gid","Div Sheet","Range","Chart Id","#","Runners Ids"]);
   perfSheetNames.forEach(perfSheetName => {
     let perfSheet = cv.activeSpreadsheet.getSheetByName(perfSheetName);
@@ -1723,7 +1723,7 @@ function GetPeerCharts(    // has 8 columns
         } else {  // file all for import
           let rowNum = chartsTable.length+1;
           let chartTitleLink =  // hyperlink needed to be added virtually inside AppSheet (but included here by example)
-            '=HYPERLINK("https://docs.google.com/spreadsheets/d/"&Overview!B$3&"/view#gid="&C'+rowNum
+            '=HYPERLINK("https://docs.google.com/spreadsheets/d/"&Overview!B$4&"/view#gid="&C'+rowNum
             +'&"&range="&E'+rowNum+',"'+chartTitle+'")';
           let runnersIds = runnersNames.map((name, i) => {
             if (i % 2 === 1) return name.includes('_')
@@ -1807,7 +1807,7 @@ function GetMyTrendsCharts(     // 5 (of 6) columns - Shared (6) unaffected
   // runnerNameId ='Alan_13')   // for testing (normally all in practice)
 {
   let runnerTrendCharts = {};
-  var trendsTable = [["Trends","=Overview!B$3","","=SUM(D3:D)","=SUM(E3:E)"]];    // SS Id to span 2 cells propagated into table
+  var trendsTable = [["Trends","=Overview!B$4","","=SUM(D3:D)","=SUM(E3:E)"]];    // SS Id to span 2 cells propagated into table
   trendsTable.push(["Runner Id","SS Id","Results Gid","#","Charts"]);
   const runnersRANGE = cc.runnersNameCOLUMN+cc.runnersStartROW+":"+cc.runnersNameCOLUMN;
   let runnersNames = cv.allRunnersSheet
