@@ -66,8 +66,16 @@ function pullExtractFromGroups() {
           Logger.log("1A. Transposing "+(ovData.length-1)+
             " values from 'Overview' for Group: "+planetGroup);
         var valueVector = [isReady]; // include state in 1st column
-        for (var k=1; k<ovData.length; k++) { // skip header
-          valueVector.push(ovData[k][1]); 
+        var maxOvRow = Math.min(ovData.length, 25); // Stop at Parkrun Domain
+        for (var k=1; k<maxOvRow; k++) { // skip prepared header (Row 1)
+          valueVector.push(ovData[k][1]); // Col B value (including K, O, S, W checkboxes)
+          if (k >= 10 && k <= 13) { // Rows 11..14 (Import,Chart,Extract,Non-Parkruns?)
+            valueVector.push(       //    threads Cols C..E alongside
+              ovData[k][2] || '',    // Exec_<Phase> (Cols L, P, T, X)
+              Boolean(ovData[k][3]), // Active? (Cols M, Q, U, Y)
+              ovData[k][4] || ''     // Done_<Phase> (Cols N, R, V, Z)
+            );
+          }
         }
         var targetRowNumber = i+1;  // ensure updating same row!
         directorySheet
