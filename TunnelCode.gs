@@ -195,7 +195,7 @@ const tc = {
   consolidatedReportURL: 'https://www.parkrun.com/results/consolidatedclub/?clubNum=',
   runnersSheetNAME: 'Runners',
   overviewSheetNAME: 'Overview',
-  overviewTunnelCELL: "B5",
+  overviewTunnelCELL: "B6",
   sampleURL: 'https://www.parkrun.org.uk/colchestercastle/results/116',
   maxTimeSECS: 6*60,  // GAS execution limit is 6 mins
   oneDAY: 24*60*60*1000  // milliseconds in a day.
