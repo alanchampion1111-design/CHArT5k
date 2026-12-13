@@ -21,7 +21,7 @@ $ghUser   = "alanchampion1111-design"
 $ghRepo   = "CHArT5k"
 $ghBranch = "main"
 $ghFolder = "Puppet"
-$baseUrl  = (@("https:/", "https://githubusercontent.com", $ghUser, $ghRepo, $ghBranch, $ghFolder) -join "/")
+$baseUrl  = (@("https:/", "raw","githubusercontent.com", $ghUser, $ghRepo, $ghBranch, $ghFolder) -join "/")
 $files = @(
   "package.json",
   "ecosystem.config.js",
@@ -52,7 +52,7 @@ npm install
 $ymlPath = Join-Path $targetDir $ymlFile
 if (-not (Test-Path $ymlPath)) {
   $gDriveFolderId = "14EqMR0N9h20cuMHIzUPzNVS_9lG-iDMF"
-  $gDriveUrl = (@("https:/", "https://google.com", "drive", "folders", $gDriveFolderId) -join "/")
+  $gDriveUrl = (@("https:/", "drive","google.com", "drive", "folders", $gDriveFolderId) -join "/")
   Write-Host "`nOpening CHArT5k-Puppet Google Drive folder to download '$ymlFile' into $targetDir..." -ForegroundColor Cyan
   Start-Process $gDriveUrl
   Start-Process explorer.exe $targetDir
