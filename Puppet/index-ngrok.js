@@ -7,9 +7,10 @@
 //  cd C:\CHArT5k-Puppet
 //  C:\CHArT5k-Puppet> ngrok start --all --config ngrok.yml 
 //  C:\CHArT5k-Puppet> node index-ngrok.js
-// Test in headless: false mode throughout
+// Use in headless: false throughout on Chrome to prevent Clouflare interruptions (but display on desktop 2)
 
 // const functions = require('@google-cloud/functions-framework');
+const { exec } = require('child_process');
 const puppeteer = require('puppeteer-extra');
 const StealthPlugin = require('puppeteer-extra-plugin-stealth');
 puppeteer.use(StealthPlugin());
@@ -63,38 +64,44 @@ let isLaunching = false; // PREVENT concurrent re-launch spikes inside loadUrl
 let chromeBrowser = async () =>
 {
   var thisBrowser = await puppeteer.launch({  // variable delay if image not cached?
-    headless: false,
+    headless: false,  // helps avoid Clouflare radar
     executablePath: chromePATH,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--disable-extensions',
       '--cert='+allParkrunCERTS,
-      '--verbose',
       '--lang=en-GB'    // ensures the date formats appear as dd/mm/yyyy
     ],
     timeout: launchSECS*1000,        // max launch time
     // detached: true,          // ensure session with puppeteer persists after initial launch
     // ignoreHTTPSErrors: true
   });
-
   thisBrowserWSEp = thisBrowser
     ? thisBrowser.wsEndpoint()
     : null;  // return to client (although also global)
 
   if (thisBrowserWSEp)
     console.log('INFO: Retained browser endpoint: ', thisBrowserWSEp);
-
   try {
     var pages = await thisBrowser.pages();
     var thisPage = pages[0]; // blank page by default
     thisPage.setDefaultTimeout(loadSECS*1000);  // Set the timeout for loading content
     let targetPage = await thisPage.target();
     thisPageId = targetPage._targetId;
-
     if (thisBrowser.process() != null)
       console.log('INFO: Blank page (ID: '+thisPageId+') fully ready on browser (EP: '+thisBrowserWSEp+')');
-    else
+      const chromePid = thisBrowser.process().pid;
+      if (process.platform === 'win32' && chromePid) {
+        const moveCmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null }"`;
+        exec(moveCmd, (err) => {
+          if (err) console.warn('INFO: Could not move Puppeteer Chrome to Desktop 2:', err.message);
+          else console.log('INFO: Puppeteer Chrome (PID ' + chromePid + ') moved to Desktop 2');
+        });
+      }
+    } else
       console.warn('WARNING: Unable to retain page (ID: '+thisPageId+') on browser (EP: '+thisBrowserWSEp+')');
   } catch (err) {
     console.error('ERROR: Failed to ready the browser (EP: '+thisBrowserWSEp+'): ', err);
