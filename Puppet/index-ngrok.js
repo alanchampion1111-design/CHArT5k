@@ -63,15 +63,24 @@ let isLaunching = false; // PREVENT concurrent re-launch spikes inside loadUrl
  */
 let chromeBrowser = async () =>
 {
+  const winX = 384;    // 20% from left (on 1920x1080 screen)
+  const winY = 0;
+  const winW = 768;    // 40% width (on 1920x1080 screen) - left of Tunnel window (on 1920x1080 screen)
+  const winH = 1040;   // 100% height = height above taskbar ( =40)
+  const winS = 0.5;    // 50% scaling to show Gender, Age Group & Club (in resized window
   var thisBrowser = await puppeteer.launch({  // variable delay if image not cached?
     headless: false,  // helps avoid Clouflare radar
     executablePath: chromePATH,
+    defaultViewport: null,   // assume full window width (so Gender, Age Group & Club columns appear)
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
       '--disable-extensions',
+      '--force-device-scale-factor='+winS,
+      '--window-size='+winW+','+winH,
+      '--window-position='+winX+','+winY,
       '--cert='+allParkrunCERTS,
       '--lang=en-GB'    // ensures the date formats appear as dd/mm/yyyy
     ],
