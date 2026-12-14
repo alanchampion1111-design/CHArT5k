@@ -71,7 +71,7 @@ let chromeBrowser = async () =>
   var thisBrowser = await puppeteer.launch({  // variable delay if image not cached?
     headless: false,  // helps avoid Clouflare radar
     executablePath: chromePATH,
-    defaultViewport: null,   // assume full window width (so Gender, Age Group & Club columns appear)
+    defaultViewport: { width: 1280, height: winH }, // Trigger full desktop table columns inside 768px window
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
