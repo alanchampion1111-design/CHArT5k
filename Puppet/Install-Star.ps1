@@ -5,7 +5,13 @@ $ymlFile = "ngrok-$tunnelName.yml"
 # 1. Install Node.js LTS, ngrok, and Google Chrome silently via built-in winget
 winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
 winget install -e --id Ngrok.Ngrok --accept-package-agreements --accept-source-agreements
-winget install -e --id Google.Chrome --accept-package-agreements --accept-source-agreements
+if (Test-Path "$env:ProgramFiles\Google\Chrome\Application\chrome.exe") {
+  Write-Host "`nChrome already installed - skipping install" -ForegroundColor Green
+} elseif (Test-Path "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") {
+  Write-Host "`nChrome (32-bit) already installed - skipping install" -ForegroundColor Green
+} else {
+  winget install -e --id Google.Chrome --accept-package-agreements --accept-source-agreements
+}
 # Refresh PATH in current PowerShell session
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
