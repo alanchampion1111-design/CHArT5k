@@ -7,19 +7,8 @@ wt.exe --maximized ^
 :: Give the maximized container 4 seconds to register its window handle
 timeout /t 4 /nobreak >nul
 
-:: Ensure Desktop 2 exists, then teleport the Windows Terminals to Desktop 2 (index 1)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "^
-  Import-Module VirtualDesktop;  ^
-  while ((Get-DesktopCount) -lt 2) { ^
-    New-Desktop | Out-Null  ^
-  }; ^
-  $d2 = Get-Desktop 1; ^
-  Get-Process -Name 'WindowsTerminal' -ErrorAction SilentlyContinue | ^
-    Where-Object { $_.MainWindowHandle -ne 0 } |  ^
-    ForEach-Object {  ^
-      Move-Window -Hwnd $_.MainWindowHandle -Desktop $d2 ^
-    }  ^
-"
+:: Ensure Desktop 2 exists, then teleport the Windows Terminals to Desktop 2 (index 1) on a SINGLE line
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; Get-Process -Name 'WindowsTerminal' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Move-Window -Hwnd $_.MainWindowHandle -Desktop $d2 }"
 
 echo Dashboard deployed to Desktop 2!
 
