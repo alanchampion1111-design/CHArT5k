@@ -100,7 +100,7 @@ let chromeBrowser = async () =>
     thisPage.setDefaultTimeout(loadSECS*1000);  // Set the timeout for loading content
     let targetPage = await thisPage.target();
     thisPageId = targetPage._targetId;
-    if (thisBrowser.process() != null)
+    if (thisBrowser.process() != null) {
       console.log('INFO: Blank page (ID: '+thisPageId+') fully ready on browser (EP: '+thisBrowserWSEp+')');
       const chromePid = thisBrowser.process().pid;
       if (process.platform === 'win32' && chromePid) {
