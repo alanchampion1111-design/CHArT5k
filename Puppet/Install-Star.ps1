@@ -57,5 +57,5 @@ if (-not (Test-Path $ymlPath)) {
   Start-Process $gDriveUrl
   Start-Process explorer.exe $targetDir
 } else {
-  Write-Host "Setup complete! Expected '$ymlFile' is already in $targetDir — run Launch.bat (or reboot) to start your Star." -ForegroundColor Green
+  Write-Host "`nSetup complete! Expected '$ymlFile' is already in $targetDir — run Launch.bat (or reboot) to start your Star." -ForegroundColor Green
 }
