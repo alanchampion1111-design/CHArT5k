@@ -293,7 +293,9 @@ async function loadUrl(thisUrl,
   // console.log('Reconnecting to browser WS Endpoint:',thisBrowserWSEp,'with same page ID,',thisPageId);
   try {
     var timeMax = timeSecs*1000;
-    const pageSCALE = 0.5;     // 50% scaling on device instance: e.g. for filterUrl, shows Gender, Age Group & Club 
+    const devSCALE = 0.5;     // 50% scaling on device instance: e.g. for filterUrl, shows Gender, Age Group & Club 
+    const widthPIX = 1240;    // 2 * winW 
+    const heightPIX = 1300;   // 2 * winH
     const selectResultsTABLE = 'table[id*="results"]';  // 3 tables with id="results"
     if (!thisBrowserWSEp && !isLaunching) {  // Auto-heal if endpoint was wiped by a timeout or container spin-up
       console.warn('WARNING: Persistent browser NOT found. Re-launching...');
@@ -339,7 +341,14 @@ async function loadUrl(thisUrl,
       ({waitUntil: 'networkidle2', timeout: 3000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
     let client = await thisPage.createCDPSession();
-    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: pageSCALE });
+    //  await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: pageSCALE });
+    await client.send('Emulation.setDeviceMetricsOverride', {
+      width: widthPIX,   // 2*winW
+      height: heightPIX,  // 2*winH
+      deviceScaleFactor: devSCALE,
+      mobile: false
+    });
+
     if (tableCount < 0) {
       console.log('Event results page loaded for detailed sorting/filtering of URL,\n',thisUrl);
       return thisPage;
