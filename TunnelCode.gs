@@ -2119,7 +2119,7 @@ function BatchPositionsForRunner() {
   })
   .then((moreToDo) => { 
     if (moreToDo) {
-      CleanupImportBatch(recurseBatchFN);  // clean as you go!
+      CleanupImportBatch(recurseBatchFN,anotherCatchupFN);  // clean as you go!
       Logger.log('Recursing runner: '+runnerName+'\t['+runnerIndex+']');
       LockCallerForwardsTo(recurseBatchFN,'recursed',runnerNameId);  
     } else {
