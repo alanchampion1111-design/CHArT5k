@@ -50,7 +50,8 @@ let prevPage = null;     // retain thisPage on weekly import (minimal cache => s
 let prevFilterUrl = '';  // recall previous event URL determines re-use of retained prevPage
 let lastGotoTimestamp = 0;   // Epoch ms of the most recent network page.goto()
 const launchSECS = 50;   // initial first page load timeout
-const pageSECS = 4;      // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
+const minPageSecs = 12;  // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
+const pageSECS = 4;      // Add a variable human gap to reduce detection
 const minRunnerTableCOUNT = 3;  // 3 for a 5k runner
 const loadSECS = 25;            // max time to load each runner's results page
 const minClubTableCOUNT = 1;    // 1..10+ tables for event locations for a family/club? 
@@ -153,8 +154,9 @@ let killBrowser = async () => {
     console.log('INFO: Expected browser page also closed: ',thisPageId);
     thisBrowserWSEp = null;
     thisPageId = null;
-    prevPage = undefined;
-    prevFilterUrl = undefined;
+    prevPage = null;     // reset prevPage on closure
+    prevFilterUrl = '';  // reset prev URL on closure
+    lastGotoTimestamp = 0;   // reset time (in ms) since last page accessed to minimise delay on re-opening
   }
 }
 
@@ -335,14 +337,17 @@ async function loadUrl(thisUrl,
     await thisPage.setDefaultTimeout(timeMax);      // Ensure active page timeout matches current transaction scope
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     // await new Promise(resolve => setTimeout(resolve, pageSECS*1000+Math.floor(Math.random()*pageSECS*1000)));   // mimic 4-8 secs human delay
-    let targetIntervalMs = 10000+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
-    let elapsedMs = Date.now()-lastGotoTimestamp;
-    let remainingDelayMs = Math.max(0,targetIntervalMs-elapsedMs);
-    if (remainingDelayMs>0) {
-      console.log('INFO: Pacing '+remainingDelayMs+'ms ('+elapsedMs+'ms elapsed since last goto)');
-      await new Promise(resolve => setTimeout(resolve, remainingDelayMs));
-    } else {
-      console.log('INFO: Zero pacing delay needed ('+elapsedMs+'ms already elapsed since last goto)');
+    if (lastGotoTimestamp > 0) {
+      let targetIntervalMs = minPageSECS+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
+      let elapsedMs = Date.now()-lastGotoTimestamp;
+      let remainingDelayMs = Math.max(0,targetIntervalMs-elapsedMs);
+      if (remainingDelayMs>0) {
+        console.log('INFO: Pacing '+remainingDelayMs+'ms ('+elapsedMs+'ms elapsed since last page goto)');
+        await new Promise(resolve => setTimeout(resolve, remainingDelayMs));
+      } else
+        console.log('INFO: Zero pacing delay needed ('+elapsedMs+'ms already elapsed since last page goto)');
+    } else
+      console.log('INFO: First page goto in session - zero pacing delay needed');
     }
     lastGotoTimestamp = Date.now();    // take account of delays in processing the data since prev Url
     await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
@@ -350,10 +355,10 @@ async function loadUrl(thisUrl,
       ({waitUntil: 'networkidle2', timeout: pageSECS*1000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
     let client = await thisPage.createCDPSession();
-    thisPage.keyboard.down('Control');     // Mimic a sequence of key presses...
-    for (let i=1; i<=scaleCYCLE; i++)      // By repeatedly pressing Ctrl-{-}, the scale reduces to 50% (after 5{-}s)
-      await thisPage.keyboard.press('Minus');
-    await thisPage.keyboard.up('Control');
+    // thisPage.keyboard.down('Control');     // Mimic a sequence of key presses...
+    // for (let i=1; i<=scaleCYCLE; i++)      // By repeatedly pressing Ctrl-{-}, the scale reduces to 50% (after 5{-}s)
+    //   await thisPage.keyboard.press('Minus');
+    // await thisPage.keyboard.up('Control');
     // TBD: OR try chrome.settingsPrivate.setDefaultZoom(0.5);
     if (tableCount < 0) {
       console.log('Event results page loaded for detailed sorting/filtering of URL,\n',thisUrl);
