@@ -1663,9 +1663,14 @@ function GetOverview() {
   let execScheduleMap = GetExecSchedule();
   let showSchedule = FormatExecScheduleSummary(execScheduleMap);
   Logger.log('Exec schedule: '+showSchedule);
-  // "#" is derived from Runners! - assume =COUNTIF(Runners!K:K,TRUE)
-  // "Ages Correct?" is in Runners!F1 (if all position caught up,if )
-  // "Parkrun Group No." is in Runners! - assume J1
+  // Combo for # of Events, # of Runners - assumes =Latest!E1 & N1 (if Latest!A3 != "Paused...")
+  // "Ages Correct?" is in Runners!F1 (if all positions caught up)
+  // "#" is number of members - assume =COUNTIF(Runners!K:K,TRUE)
+  // Values for <gender>, "Male","Female" - assume =COUNTIF(Runners!C:C,<gender>)
+  // Values for <stage>, "Junior","Senior,"Veteran" - assume =COUNTIF(Runners!G:G,<stage>)
+  // "Focus Threshold" - assume =Runners!H1
+  // "Focus Since" - assume =Runners!G1
+  // "Parkrun Group No." - assume =Runners! - assume J1
   // "Parkrun Domain" is in Runners! - assume D1
 
   let csv = overviewTable.map(row => row.join(',')).join('\n');
