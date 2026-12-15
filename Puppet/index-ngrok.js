@@ -49,6 +49,7 @@ const cookieJAR = [
 let prevPage = null;     // retain thisPage on weekly import (minimal cache => single page)
 let prevFilterUrl = '';  // recall previous event URL determines re-use of retained prevPage
 let lastGotoTimestamp = 0;   // Epoch ms of the most recent network page.goto()
+let browserZoomed = false;   // Only zoom in on the first page and thereafter automatic
 const launchSECS = 50;   // initial first page load timeout
 const minPageSECS = 12;  // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
 const pageSECS = 4;      // Add a variable human gap to reduce detection
@@ -105,7 +106,6 @@ let chromeBrowser = async () =>
       let chromePid = thisBrowser.process().pid;
       if (process.platform === 'win32' && chromePid) {
         let moveCmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null }"`;
-        // let moveCmd = `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class Win32 { [DllImport(\\"user32.dll\\")] public static extern bool SetForegroundWindow(IntPtr hWnd); }'; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null; [Win32]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 300; 1..5 | ForEach-Object { [System.Windows.Forms.SendKeys]::SendWait('^-'); Start-Sleep -Milliseconds 100 } }"`;
         exec(moveCmd,{ windowsHide: true },(err) => {      // Avoid disturbing Desktop 1 with a temp. Cmd shell
           if (err)
             console.warn('WARNING: Could not move Puppeteer Chrome to Desktop 2:',err.message);
@@ -160,6 +160,7 @@ let killBrowser = async () => {
     prevPage = null;     // reset prevPage on closure
     prevFilterUrl = '';  // reset prev URL on closure
     lastGotoTimestamp = 0;   // reset time (in ms) since last page accessed to minimise delay on re-opening
+    browserZoomed = false;    // reset for next batch on filterUrl
   }
 }
 
@@ -357,11 +358,14 @@ async function loadUrl(thisUrl,
       ({waitUntil: 'networkidle2', timeout: pageSECS*1000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
     let client = await thisPage.createCDPSession();
-    // thisPage.keyboard.down('Control');     // Mimic a sequence of key presses...
-    // for (let i=1; i<=scaleCYCLE; i++)      // By repeatedly pressing Ctrl-{-}, the scale reduces to 50% (after 5{-}s)
-    //   await thisPage.keyboard.press('Minus');
-    // await thisPage.keyboard.up('Control');
-    // TBD: OR try chrome.settingsPrivate.setDefaultZoom(0.5);
+    if (!browserZoomed && process.platform === 'win32') {
+      let chromePid = thisPage.browser().process()?.pid;
+      if (chromePid) {      // perhaps only for filterUrl? (tablecount<0) when returning thisPage and not just the content
+        browserZoomed = true;  // 50% scale of table content is more compact with potentially more visible columns
+        let zoomCmd = `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport(\\"user32.dll\\")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }'; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { 1..${scaleCYCLE} | ForEach-Object { [W]::PostMessage($p.MainWindowHandle, 0x020A, [IntPtr]((-120 -shl 16) -bor 0x0008), [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 80 } }"`;
+        exec(zoomCmd, { windowsHide: true }, () => {});
+      }
+    }
     if (tableCount < 0) {
       console.log('Event results page loaded for detailed sorting/filtering of URL,\n',thisUrl);
       return thisPage;
