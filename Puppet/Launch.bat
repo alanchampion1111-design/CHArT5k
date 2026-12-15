@@ -1,8 +1,8 @@
 @echo off
 :: Start Node (with log) on the LHS (60%), with specific Tunnel on the RHS (40%)
 wt.exe --maximized ^
-  cmd.exe /k "C:\CHArT5k-Puppet\Start_Node.bat" ; ^
-  split-pane -v -s 0.4 cmd.exe /k "C:\CHArT5k-Puppet\Start_Tunnel.bat"
+  --title "Node" cmd.exe /k "C:\CHArT5k-Puppet\Start_Node.bat" ; ^
+  split-pane -v -s 0.4 --title "Tunnel" cmd.exe /k "C:\CHArT5k-Puppet\Start_Tunnel.bat"
 
 :: Give the maximized container 4 seconds to register its window handle
 timeout /t 4 /nobreak >nul
