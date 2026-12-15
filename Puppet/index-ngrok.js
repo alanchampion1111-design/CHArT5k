@@ -66,7 +66,7 @@ let chromeBrowser = async () =>
   const winX = 300;    // 20% from left (assumes 125% scaling of 1920x1080 screen)
   const winY = 0;
   const winW = 620;    // 40% width (assumes 125% scaling of 1920x1080 screen) - on left of Tunnel window
-  const winH = 750;    // 65% height
+  const winH = 650;    // 65% height
   var thisBrowser = await puppeteer.launch({  // variable delay if image not cached?
     headless: false,  // helps avoid Clouflare radar
     executablePath: chromePATH,
@@ -335,14 +335,11 @@ async function loadUrl(thisUrl,
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     await new Promise(resolve => setTimeout(resolve, 4000+Math.floor(Math.random()*4000)));   // mimic 4-8 secs human delay
     await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
-    thisPage.createCDPSession()
-      .then(client => {client
-        .send('Emulation.setPageScaleFactor', { pageScaleFactor: pageSCALE })
-        .catch(() => {});
-      });
-    await thisPage.waitForNavigation    // TBD: check if still needed because content may not be filterable!
+    await thisPage.waitForNavigation    // required because content may not be filterable!
       ({waitUntil: 'networkidle2', timeout: 3000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
+    let client = await thisPage.createCDPSession();
+    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: pageSCALE });
     if (tableCount < 0) {
       console.log('Event results page loaded for detailed sorting/filtering of URL,\n',thisUrl);
       return thisPage;
