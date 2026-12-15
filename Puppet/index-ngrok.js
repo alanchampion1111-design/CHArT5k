@@ -293,9 +293,7 @@ async function loadUrl(thisUrl,
   // console.log('Reconnecting to browser WS Endpoint:',thisBrowserWSEp,'with same page ID,',thisPageId);
   try {
     var timeMax = timeSecs*1000;
-    const devSCALE = 0.5;     // 50% scaling on device instance: e.g. for filterUrl, shows Gender, Age Group & Club 
-    const widthPIX = 1240;    // assumes 125% Windows display scaling
-    const heightPIX = 1300;   // ...ditto 
+    const pageSCALE = 0.5;     // 50% scaling on device instance: e.g. for filterUrl, shows Gender, Age Group & Club 
     const selectResultsTABLE = 'table[id*="results"]';  // 3 tables with id="results"
     if (!thisBrowserWSEp && !isLaunching) {  // Auto-heal if endpoint was wiped by a timeout or container spin-up
       console.warn('WARNING: Persistent browser NOT found. Re-launching...');
@@ -333,21 +331,18 @@ async function loadUrl(thisUrl,
         // await thisPage.setUserAgent(userAgent);
       }
     }
-    let client = await thisPage.createCDPSession();
-    await client.send('Emulation.setDeviceMetricsOverride', {    // set 50% scaling to see more detail
-      width: widthPIX,
-      height: heightPIX,
-      deviceScaleFactor: devSCALE,
-      mobile: false
-    });
     await thisPage.setDefaultTimeout(timeMax);      // Ensure active page timeout matches current transaction scope
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     await new Promise(resolve => setTimeout(resolve, 4000+Math.floor(Math.random()*4000)));   // mimic 4-8 secs human delay
     await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
-    await thisPage.waitForNavigation
+    thisPage.createCDPSession()
+      .then(client => {client
+        .send('Emulation.setPageScaleFactor', { pageScaleFactor: pageSCALE })
+        .catch(() => {});
+      });
+    await thisPage.waitForNavigation    // TBD: check if still needed because content may not be filterable!
       ({waitUntil: 'networkidle2', timeout: 3000})
-      .catch(e => console.log('INFO: Navigation settled or already idle.')
-      );
+      .catch(e => console.log('INFO: Navigation settled or already idle.'));
     if (tableCount < 0) {
       console.log('Event results page loaded for detailed sorting/filtering of URL,\n',thisUrl);
       return thisPage;
