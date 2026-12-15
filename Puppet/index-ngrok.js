@@ -46,10 +46,11 @@ const cookieJAR = [
   'https://www.parkrun.co.za'
 ];
 
-let prevPage;         // retain thisPage on weekly import (minimal cache => single page)
-let prevFilterUrl;    // recall previous event URL determines re-use of retained prevPage
-const launchSECS = 50;  // initial first page load timeout
-const pageSECS = 3;     // Assume 10 seconds BETWEEN page accesses on parkrun site relies on stealth mode?
+let prevPage = null;     // retain thisPage on weekly import (minimal cache => single page)
+let prevFilterUrl = '';  // recall previous event URL determines re-use of retained prevPage
+let lastGotoTimestamp = 0;   // Epoch ms of the most recent network page.goto()
+const launchSECS = 50;   // initial first page load timeout
+const pageSECS = 4;      // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
 const minRunnerTableCOUNT = 3;  // 3 for a 5k runner
 const loadSECS = 25;            // max time to load each runner's results page
 const minClubTableCOUNT = 1;    // 1..10+ tables for event locations for a family/club? 
@@ -333,10 +334,20 @@ async function loadUrl(thisUrl,
     }
     await thisPage.setDefaultTimeout(timeMax);      // Ensure active page timeout matches current transaction scope
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
-    await new Promise(resolve => setTimeout(resolve, 4000+Math.floor(Math.random()*4000)));   // mimic 4-8 secs human delay
+    // await new Promise(resolve => setTimeout(resolve, pageSECS*1000+Math.floor(Math.random()*pageSECS*1000)));   // mimic 4-8 secs human delay
+    let targetIntervalMs = 10000+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
+    let elapsedMs = Date.now()-lastGotoTimestamp;
+    let remainingDelayMs = Math.max(0,targetIntervalMs-elapsedMs);
+    if (remainingDelayMs>0) {
+      console.log('INFO: Pacing '+remainingDelayMs+'ms ('+elapsedMs+'ms elapsed since last goto)');
+      await new Promise(resolve => setTimeout(resolve, remainingDelayMs));
+    } else {
+      console.log('INFO: Zero pacing delay needed ('+elapsedMs+'ms already elapsed since last goto)');
+    }
+    lastGotoTimestamp = Date.now();    // take account of delays in processing the data since prev Url
     await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
     await thisPage.waitForNavigation    // required because content may not be filterable!
-      ({waitUntil: 'networkidle2', timeout: 3000})
+      ({waitUntil: 'networkidle2', timeout: pageSECS*1000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
     let client = await thisPage.createCDPSession();
     thisPage.keyboard.down('Control');     // Mimic a sequence of key presses...
