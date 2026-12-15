@@ -102,12 +102,15 @@ let chromeBrowser = async () =>
     thisPageId = targetPage._targetId;
     if (thisBrowser.process() != null) {
       console.log('INFO: Blank page (ID: '+thisPageId+') fully ready on browser (EP: '+thisBrowserWSEp+')');
-      const chromePid = thisBrowser.process().pid;
+      let chromePid = thisBrowser.process().pid;
       if (process.platform === 'win32' && chromePid) {
-        const moveCmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null }"`;
+        let moveCmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null }"`;
+        // let moveCmd = `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class Win32 { [DllImport(\\"user32.dll\\")] public static extern bool SetForegroundWindow(IntPtr hWnd); }'; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null; [Win32]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 300; 1..5 | ForEach-Object { [System.Windows.Forms.SendKeys]::SendWait('^-'); Start-Sleep -Milliseconds 100 } }"`;
         exec(moveCmd,{ windowsHide: true },(err) => {      // Avoid disturbing Desktop 1 with a temp. Cmd shell
-          if (err) console.warn('WARNING: Could not move Puppeteer Chrome to Desktop 2:', err.message);
-          else console.log('INFO: Puppeteer Chrome (PID ' + chromePid + ') moved to Desktop 2');
+          if (err)
+            console.warn('WARNING: Could not move Puppeteer Chrome to Desktop 2:',err.message);
+          else
+            console.log('INFO: Puppeteer Chrome (PID '+ chromePid + ') moved to Desktop 2');
         });
       }
     } else
