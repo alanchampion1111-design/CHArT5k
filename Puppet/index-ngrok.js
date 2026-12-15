@@ -338,7 +338,7 @@ async function loadUrl(thisUrl,
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     // await new Promise(resolve => setTimeout(resolve, pageSECS*1000+Math.floor(Math.random()*pageSECS*1000)));   // mimic 4-8 secs human delay
     if (lastGotoTimestamp > 0) {
-      let targetIntervalMs = minPageSECS*1000+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
+      let targetIntervalMs = minPageSECS*1000+Math.floor(Math.random()*pageSECS*1000);  // 10-14s minimum gap across network goto() calls
       let elapsedMs = Date.now()-lastGotoTimestamp;
       let remainingDelayMs = Math.max(0,targetIntervalMs-elapsedMs);
       if (remainingDelayMs>0) {
