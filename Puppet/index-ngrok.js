@@ -63,22 +63,20 @@ let isLaunching = false; // PREVENT concurrent re-launch spikes inside loadUrl
  */
 let chromeBrowser = async () =>
 {
-  const winX = 384;    // 20% from left (on 1920x1080 screen)
+  const winX = 300;    // 20% from left (assumes 125% scaling of 1920x1080 screen)
   const winY = 0;
-  const winW = 768;    // 40% width (on 1920x1080 screen) - left of Tunnel window (on 1920x1080 screen)
-  const winH = 1040;   // 100% height = height above taskbar ( =40)
-  const winS = 0.5;    // 50% scaling to show Gender, Age Group & Club (in resized window
+  const winW = 620;    // 40% width (assumes 125% scaling of 1920x1080 screen) - on left of Tunnel window
+  const winH = 750;    // 65% height
   var thisBrowser = await puppeteer.launch({  // variable delay if image not cached?
     headless: false,  // helps avoid Clouflare radar
     executablePath: chromePATH,
-    defaultViewport: { width: 1280, height: winH }, // Trigger full desktop table columns inside 768px window
+    defaultViewport: null,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
       '--disable-extensions',
-      '--force-device-scale-factor='+winS,
       '--window-size='+winW+','+winH,
       '--window-position='+winX+','+winY,
       '--cert='+allParkrunCERTS,
@@ -105,8 +103,8 @@ let chromeBrowser = async () =>
       const chromePid = thisBrowser.process().pid;
       if (process.platform === 'win32' && chromePid) {
         const moveCmd = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module VirtualDesktop; while ((Get-DesktopCount) -lt 2) { New-Desktop | Out-Null }; $d2 = Get-Desktop 1; $p = Get-Process -Id ${chromePid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $p.MainWindowHandle | Move-Window $d2 | Out-Null }"`;
-        exec(moveCmd, (err) => {
-          if (err) console.warn('INFO: Could not move Puppeteer Chrome to Desktop 2:', err.message);
+        exec(moveCmd,{ windowsHide: true },(err) => {      // Avoid disturbing Desktop 1 with a temp. Cmd shell
+          if (err) console.warn('WARNING: Could not move Puppeteer Chrome to Desktop 2:', err.message);
           else console.log('INFO: Puppeteer Chrome (PID ' + chromePid + ') moved to Desktop 2');
         });
       }
@@ -178,7 +176,7 @@ exports.initBrowser = async (_,res) => {
     res.end(thisBrowserWSEp);
   } catch (err) {
     console.error('ERROR: Failed to initialise browser:',err);
-    // consider a relaunch with args, --pull from Docker if image is not properly cached!
+    // consider a relaunch with args?
     res.writeHead(500, { 'Content-Type': 'text/plain' });
     res.end('ERROR: Failed to initialise browser, ' + err);
   } finally {
@@ -295,6 +293,9 @@ async function loadUrl(thisUrl,
   // console.log('Reconnecting to browser WS Endpoint:',thisBrowserWSEp,'with same page ID,',thisPageId);
   try {
     var timeMax = timeSecs*1000;
+    const devSCALE = 0.5;     // 50% scaling on device instance: e.g. for filterUrl, shows Gender, Age Group & Club 
+    const widthPIX = 1240;    // assumes 125% Windows display scaling
+    const heightPIX = 1300;   // ...ditto 
     const selectResultsTABLE = 'table[id*="results"]';  // 3 tables with id="results"
     if (!thisBrowserWSEp && !isLaunching) {  // Auto-heal if endpoint was wiped by a timeout or container spin-up
       console.warn('WARNING: Persistent browser NOT found. Re-launching...');
@@ -332,6 +333,13 @@ async function loadUrl(thisUrl,
         // await thisPage.setUserAgent(userAgent);
       }
     }
+    let client = await thisPage.createCDPSession();
+    await client.send('Emulation.setDeviceMetricsOverride', {    // set 50% scaling to see more detail
+      width: widthPIX,
+      height: heightPIX,
+      deviceScaleFactor: devSCALE,
+      mobile: false
+    });
     await thisPage.setDefaultTimeout(timeMax);      // Ensure active page timeout matches current transaction scope
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     await new Promise(resolve => setTimeout(resolve, 4000+Math.floor(Math.random()*4000)));   // mimic 4-8 secs human delay
