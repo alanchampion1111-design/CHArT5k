@@ -50,7 +50,7 @@ let prevPage = null;     // retain thisPage on weekly import (minimal cache => s
 let prevFilterUrl = '';  // recall previous event URL determines re-use of retained prevPage
 let lastGotoTimestamp = 0;   // Epoch ms of the most recent network page.goto()
 const launchSECS = 50;   // initial first page load timeout
-const minPageSecs = 12;  // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
+const minPageSECS = 12;  // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
 const pageSECS = 4;      // Add a variable human gap to reduce detection
 const minRunnerTableCOUNT = 3;  // 3 for a 5k runner
 const loadSECS = 25;            // max time to load each runner's results page
@@ -338,7 +338,7 @@ async function loadUrl(thisUrl,
     await presetDomainCookies(thisPage,thisUrl);    // required on every Page?
     // await new Promise(resolve => setTimeout(resolve, pageSECS*1000+Math.floor(Math.random()*pageSECS*1000)));   // mimic 4-8 secs human delay
     if (lastGotoTimestamp > 0) {
-      let targetIntervalMs = minPageSECS+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
+      let targetIntervalMs = minPageSECS*1000+Math.floor(Math.random()*pageSECS*1000;  // 10-14s minimum gap across network goto() calls
       let elapsedMs = Date.now()-lastGotoTimestamp;
       let remainingDelayMs = Math.max(0,targetIntervalMs-elapsedMs);
       if (remainingDelayMs>0) {
@@ -392,7 +392,8 @@ exports.getUrl = async (req,res) => {
     thisUrl = thisUrl+'&eventdate='+eventDate;
   let clubResults = thisUrl.includes('consolidatedclub');
   let [minTableCount,timeoutSecs] = (clubResults)
-    ? [minClubTableCOUNT,loadDetailSECS] : [minRunnerTableCOUNT,loadSECS]; 
+    ? [minClubTableCOUNT,loadDetailSECS]
+    : [minRunnerTableCOUNT,loadSECS]; 
   try {
     var content = await loadUrl(thisUrl,minTableCount,timeoutSecs);
     res.writeHead(200, { 'Content-Type': 'application/json' });
