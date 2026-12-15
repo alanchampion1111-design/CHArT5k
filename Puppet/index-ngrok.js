@@ -348,7 +348,6 @@ async function loadUrl(thisUrl,
         console.log('INFO: Zero pacing delay needed ('+elapsedMs+'ms already elapsed since last page goto)');
     } else
       console.log('INFO: First page goto in session - zero pacing delay needed');
-    }
     lastGotoTimestamp = Date.now();    // take account of delays in processing the data since prev Url
     await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
     await thisPage.waitForNavigation    // required because content may not be filterable!
