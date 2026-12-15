@@ -340,7 +340,7 @@ async function loadUrl(thisUrl,
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
     let client = await thisPage.createCDPSession();
     thisPage.keyboard.down('Control');     // Mimic a sequence of key presses...
-    for (let i=1; i<=scaleCYCLE; i++) {    // By repeatedly pressing Ctrl-{-}, the scale reduces to 50% (after 5{-}s)
+    for (let i=1; i<=scaleCYCLE; i++)      // By repeatedly pressing Ctrl-{-}, the scale reduces to 50% (after 5{-}s)
       await thisPage.keyboard.press('Minus');
     await thisPage.keyboard.up('Control');
     // TBD: OR try chrome.settingsPrivate.setDefaultZoom(0.5);
