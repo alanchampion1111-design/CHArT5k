@@ -167,7 +167,8 @@ const tc = {
   hasResultsCOLUMN: "K",      // ...results exist (D3:D), with Parkrunner Id in col J
   hasPosnsCOLUMN: "L",        // ...has Positions up-to-date (I3:I) based on genderPosnCOL
   resultsStartROW: 3,
-  runnerNameCELL: 'A1',       // full name with soft link in EACH runner's Results sheet
+  groupNameCELL: 'A1',        // Club name on Runners sheet (link to parkrun if exists) 
+  runnerNameCELL: 'A1',       // full name of runner in EACH runner's Results sheet
   runnersStartROW: 3,
   parkrunnerIdCOL: 10,        // in column J on Runners sheet
   titleNameCELL: "A1",        // Runners cell club/family name (with link to consolidated results)
@@ -183,6 +184,7 @@ const tc = {
   ageCatPosnCOL: 10,      // column J on each Results sheet
   ageGradePosnCOL: 11,    // column K on each Results sheet
   ageCatCOL: 12,          // column L is the Age Category on event date (derived from DoB)
+  ageCatNowCOL: 9,        // column I on Runners sheet based on TODAY (ok if imported same day)
   resultsDateCOLUMN: "B",       // results Dates on each runner's result sheet
   resultsAgeCatCOLUMN: "L",     // perceived age group at time of event
   resultsTempAgeCatCELL: "G1",  // when DoB omitted initially, at least retain the Age Category temporarily
@@ -210,6 +212,7 @@ var tv = {
 tv.activeSpreadsheetId = tv.activeSpreadsheet.getId();       // the originator ID
 tv.allRunnersSheet = tv.activeSpreadsheet   // MUST redo after a dynamic shift during spawning
   .getSheetByName(tc.runnersSheetNAME);     // ...for new runners from initiating Spreadsheet
+tv.clubNAME = tv.activeSpreadsheet.getRange(tc.groupNameCELL).getValue();
 tv.isClubLARGE = tv.activeSpreadsheet.getRangeByName("LARGE_CLUB").getValue();    // TRUE if number of members is over 100 (for performance tuning)
 tv.calcsPAUSED = tv.activeSpreadsheet.getRangeByName("CALCS_PAUSED");             // toggles true/false during import/catch-up (for large clubs)
 tv.importDATE = tv.activeSpreadsheet.getRangeByName("IMPORT_DATE");               // Track latest import date (dd/MM/yyyy aligned with parkrun format)
@@ -266,7 +269,7 @@ async function AccessPage(
   thisUrl = tc.sampleURL,
   timeSecs = 20)
 {
-  // Replicating your exact working GCR string format
+  // Replicating your exact working Ngrok string format
   const getBrowserURL = tv.browserURL + '/getUrl?url=' + thisUrl;
   let timeMax = timeSecs * 1000;
   try {
@@ -584,7 +587,7 @@ function AppendResultRow(
     var thisLocation = thisResult[tc.locationINDEX];
     var resultsSheet = tv.activeSpreadsheet.getSheetByName(runnerNameId);
     var lastRow = resultsSheet.getLastRow();
-    var maxRows = Math.min(considerEventRows, lastRow - tc.resultsStartROW + 1); // e.g. 1 if only 3 rows
+    var maxRows = Math.min(considerEventRows, lastRow-tc.resultsStartROW+1); // e.g. 1 if only 3 rows
     var firstPrevRow = lastRow - maxRows + 1;   // e.g. 18=22-2+1 (from 19th row if last is 23)
     if (tc.debug)
       Logger.log('Range for checking if any duplicates: from row, '+firstPrevRow+' for '+maxRows+' rows');
@@ -708,7 +711,7 @@ function ExtendRange(resultRange,numRows,numCols) {
  * Handles specific non-UK event locations by mapping them to their respective parkrun domains.
  * Handles anomalies on some Parkrun Parks including/excluding 'Park' in parkrun domains
  */
-function GetResultsUrl(eventDateCell,eventLocation,eventInstance) {
+function GetResultsUrl(eventDateCell) {   // ,eventLocation,eventInstance) {
   var resultsLink;
   // const eventDate = eventDateCell.getValue; // getDisplayValue is slower!
   // eventDateCell.activate();   // hyperlink may surface when cell selected?
@@ -841,30 +844,30 @@ let failedCatch = [];   // tracks failed rows per batch of CatchUp... to revise 
   else {
     PauseCalcsOnCapture();
     try {
-      let eventLocation = resultRange.getCell(1, tc.eventCOL).getValue();
-      let eventDateCell = resultRange.getCell(1, tc.dateCOL);
+      let eventLocation = resultRange.getCell(1,tc.eventCOL).getValue();
+      let eventDateCell = resultRange.getCell(1,tc.dateCOL);
       let extResultRange = (resultRange.getNumColumns() < tc.ageCatCOL)
-        ? ExtendRange(resultRange, 0, tc.PBtoAgeCatNumCOLS) // extends to include H..L (for Import use-case)
+        ? ExtendRange(resultRange,0,tc.PBtoAgeCatNumCOLS) // extends to include H..L (for Import use-case)
         : resultRange;             // Result row range previously extended (for Catch-up use-case)
-      let genderPositionKnown = extResultRange.getCell(1, tc.genderPosnCOL).getValue();
+      let genderPositionKnown = extResultRange.getCell(1,tc.genderPosnCOL).getValue();
       if (genderPositionKnown) {
         if (runnerIndex >= 0)
           tv.importIDX.setValue(runnerIndex+1);
         return false;  // Skipping since extra position(s) already on the sheet
       } else {
         try {
-          let ageCategory = extResultRange.getCell(1, tc.ageCatCOL).getValue();  // derived from Date - DoB
-          let genderCategory;  // = runnersSHEET.getCell(runnerIndex,genderCatCOL).getValue();  // out of Range!!
-          var resultsLink = GetResultsUrl(eventDateCell, eventLocation, runNumber); // TODO: since workaround not needed
-          // var resultsLink = GetResultsUrl(eventDateCell); // TODO: behind Date (in col B)
+          let ageCategory = extResultRange.getCell(1,tc.ageCatCOL).getValue();  // derived from Date - DoB
+          let genderCategory;  // = extResultRange.getCell(runnerIndex,tc.genderCatCOL).getValue();  // out of Range!!
+          // var resultsLink = GetResultsUrl(eventDateCell,eventLocation,runNumber); // obsolete
+          var resultsLink = GetResultsUrl(eventDateCell); // behind Date (in col B)
           // Adjust ageCategory to suit language at event - e.g. SW25-29 (uk) => SV25-29 (de)
-          [genderCategory, ageCategory] = GetCategories(resultsLink, ageCategory); // e.g. JM10 => M => Male in uk
+          [genderCategory,ageCategory] = GetCategories(resultsLink,ageCategory); // e.g. JM10 => M => Male in uk
           if (tc.debug)
             Logger.log('Link to ' + eventLocation + ' Parkrun results:\n' + resultsLink);
-          let extraPosns = await AssessPositions(runnerFullName, resultsLink, ageCategory, genderCategory, cacheUrl);
+          let extraPosns = await AssessPositions(runnerFullName,resultsLink,ageCategory, genderCategory,cacheUrl);
           if (extraPosns && extraPosns.length === 3) {
-            Logger.log('Positions captured for ' + runnerFullName + ' (' + resultsLink + '): ' + extraPosns);
-            IncludePositions(extResultRange, ...extraPosns);  // into cells, I..K on result row
+            Logger.log('Positions captured for '+runnerFullName+' ('+resultsLink+'): '+ extraPosns);
+            IncludePositions(extResultRange,...extraPosns);  // into cells, I..K on result row
             if (runnerIndex >= 0)
               tv.importIDX.setValue(runnerIndex+1);
             return true;
@@ -907,12 +910,11 @@ function TrackImportDate(eventDate) {
   return startIndex;
 }
 
-async function GetEventsResults(eventDate) {
-  let effectiveDate = FormatDate(
-    eventDate.toString(),   // dd/MM/yyyy not recognised as a date constructor
-    tc.universalDateFORMAT
-  );
+async function GetEventsResults(
+  effectiveDate="2026-12-12")
+{
   let eventsResults;
+  let clubName = tv.clubNAME;
   let clubId = tv.importCLUB.getValue();
   if (clubId) {
     let clubReportUrl = tc.consolidatedReportURL+clubId;  // latest result (previous date?)
@@ -937,7 +939,204 @@ async function GetEventsResults(eventDate) {
   return eventsResults;
 }
 
-async function ImportRunnerResult(index,runners,eventDate,eventsResults) {
+/**
+ * Fetches and parses the Consolidated Club Report for eventDate into a venue-sorted array.
+ * Each element represents one venue/event sorted descending by club runner count:
+ *   {
+ *     eventName: 'Edenbrook Country parkrun',
+ *     eventNum: 205,
+ *     eventUrl: 'https://parkrun.org.uk/...',
+ *     totalRunners: 253,
+ *     runners: [
+ *       { parkrunnerId: 1234567,runnerFullName: 'Dave BUSH',position: 243,genderPos: 125}
+ *     ]
+ *   }
+ */
+async function GetClubEventsRunners(
+  effectiveDate="2026-12-12")
+{
+  let eventsRunners = null;
+  let clubId = tv.importCLUB.getValue();
+  if (clubId) {
+    let clubReportUrl = tc.consolidatedReportURL + clubId;
+    let effectiveReportUrl = clubReportUrl + '&eventdate=' + effectiveDate;
+    Logger.log('INFO: Referencing '+tv.clubNAME+' consolidated report ('+clubId+') for date, '+effectiveDate+
+      ' (if ready) to filter actual runners per event, for efficiency');
+    var clubWideResults = await AccessPage(effectiveReportUrl,30);
+    if (clubWideResults && clubWideResults.includes('<div class="table-wrapper clearfix">')) {
+      let endIdx = clubWideResults.indexOf('<div class="results-error">');
+      clubWideResults = endIdx > -1
+        ? clubWideResults.slice(clubWideResults.indexOf('<div class="table-wrapper clearfix">'),endIdx)
+        : clubWideResults.slice(clubWideResults.indexOf('<div class="table-wrapper clearfix">'));
+      let eventsTable = clubWideResults.match(/<h2[^>]*>.*?<\/table>/gs);   // each event at <h2>
+      if (eventsTable && eventsTable.length > 0) {
+        eventsRunners = [];
+        for (let event of eventsTable) {
+          let nameMatch = event.match(/<h2[^>]*>(.*?)<\/h2>/i);
+          let totalMatch = event.match(/A total of\s+(\d+)\s+parkrunners/i);
+          let linkMatch = event.match(/<a[^>]+href=["']([^"']*\/results\/\d+\/?)["'][^>]*>/i);
+          let eventName = nameMatch
+            ? nameMatch[1]
+              .replace(/<[^>]*>/g,'')
+              .replace(/\s+parkrun$/i,'')
+              .trim()
+            : '';
+          let totalRunners = totalMatch
+            ? parseInt(totalMatch[1],10)
+            : null;
+          let eventUrl = linkMatch
+            ? linkMatch[1]
+              .replace(/\?_.*$/,'')
+              .trim()
+            : '';
+          if (eventUrl && eventUrl.startsWith('//')) eventUrl = 'https:' + eventUrl;
+          let eventNumMatch = eventUrl.match(/\/results\/(\d+)/);
+          let eventNum = eventNumMatch
+            ? parseInt(eventNumMatch[1],10)
+            : null;
+          let runners = [];   // parse each finisher  <tr> inside <tbody>
+          let tbodyMatch = event.match(/<tbody[^>]*>(.*?)<\/tbody>/is);
+          let eventRowsHTML = tbodyMatch ? tbodyMatch[1] : event;
+          let runnerRowMatches = eventRowsHTML.match(/<tr[^>]*>.*?<\/tr>/gs) || [];
+          for (let runnerRow of runnerRowMatches) {
+            let cells = runnerRow.match(/<td[^>]*>.*?<\/td>/gs);
+            if (!cells || cells.length < 5) continue;  // skip blank rows
+            let position = parseInt(cells[0].replace(/<[^>]*>/g,'').trim(),10);
+            let genderPos = parseInt(cells[1].replace(/<[^>]*>/g,'').trim(),10);
+            let idMatch = cells[2].match(/parkrunner\/(\d+)/i);
+            let parkrunnerId = idMatch
+              ? parseInt(idMatch[1], 10)
+              : NaN;
+            let runnerFullName = cells[2]
+              .replace(/<[^>]*>/g,'')
+              .replace(/\s+/g,' ')
+              .trim();
+            if (!isNaN(parkrunnerId) && runnerFullName) {
+              runners.push({
+                parkrunnerId: parkrunnerId,
+                runnerFullName: runnerFullName,
+                position: position,
+                genderPos: genderPos,
+              });
+            }
+          }
+          if (eventUrl && runners.length > 0) {
+            eventsRunners.push({
+              eventName: eventName,
+              eventNum: eventNum,
+              eventUrl: eventUrl, // used to get all positions upfront
+              totalRunners: totalRunners,
+              runners: runners  // needs preserved in property if recursing on list
+            });
+          }
+        }
+        eventsRunners.sort((a,b) => b.runners.length-a.runners.length); // sort by # of runners
+        let topEvent = eventsRunners[0];
+        let topRunner = topEvent.runners[0];
+        Logger.log('INFO: Sorted '+eventsRunners.length +' venues from '+tv.clubNAME+
+            ' club report (Top event venue: '+
+          (topEvent
+            ? topEvent.eventName+' ('+topEvent.eventNum+') with '+
+              topEvent.runners.length+' club runners out of '+topEvent.totalRunners+' in total'
+            : 'none'
+            )+')'
+          );
+        if (tc.debug && topEvent)
+          Logger.log('Top club runner: '+topRunner.runnerFullName+
+            ' (A'+topRunner.parkrunnerId+') finished in position, '+topRunner.position+
+            ' ('+topRunner.genderPos+' in gender)');
+      } else {
+        Logger.log('WARNING: Club report not yet produced for event date, '+effectiveDate);
+      }
+    } else {
+      Logger.log('ERROR: Club report interrupted (re: Captcha) or format may have changed');
+    }
+  } else {
+    Logger.log('WARNING: No defined group OR consolidated report for date exists; thus checking all runners individually');
+  }
+  return eventsRunners;
+}
+
+/**
+ * Fetches Age-Grade, Age-Category, and Gender positions for all club finishers at a single venue
+ * using back-to-back cached AssessPositions() calls on the Star.
+ *
+ * @param {Array<Object>} eventsRunners - Runners at a SINGLE venue, e.g. [{ runnerFullName, position, genderPos }, ...]
+ * @param {string} eventName - Venue name (or full eventUrl if passed directly)
+ * @param {string} [eventUrl] - Full event results URL (e.g. 'https://parkrun.org.uk')
+ * @returns {Object} Map indexed by runnerFullName -> { acPosition, agPosition, gcPosition, position, genderPos }
+ */
+async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
+  let positionsByRunner = {};
+  if (!eventRunners || eventRunners.length === 0) return positionsByRunner;
+  let allRunners = tv.allRunnersSheet
+    .getRange(tc.runnersNameCOLUMN+tc.runnersStartROW+":"+tc.runnersSurnameCOLUMN)
+    .getValues().filter(String);
+  if (!allRunners)
+    return;
+  let indexByFullName = {}; // Get Idx per ALL runner FullNames
+  for (let i = 0; i < allRunners.length; i++) {
+    let fullName = allRunners[i].join(' ').trim();
+    if (fullName) indexByFullName[fullName] = i;
+  }
+  for (let clubRunner of eventRunners) {    // at one event, e.g. eventsRunners[0]
+    let runnerFullName = typeof clubRunner === 'string'
+      ? clubRunner
+      : clubRunner.runnerFullName;
+    let runnerIdx = indexByFullName[runnerFullName];
+    if (runnerIdx === undefined) {
+      Logger.log('WARNING: Club runner, '+runnerFullName+' at '+eventName+' not found; '+
+        'consider "Add new member"');
+      continue;
+    }
+    try {
+      let ageCat = tv.allRunnersSheet
+        .getRange(tc.runnersStartROW+runnerIdx,tc.ageCatNowCOL)
+        .getValue();  // TBD: age-grade based on TODAY but ought to be based on event date!
+      let genderCat;  // derive from ageCat
+      [genderCat,ageCat] = GetCategories(eventUrl,ageCat);  // naturalise (language-based)
+      let extraPosns = await AssessPositions(runnerFullName,eventUrl,ageCat,genderCat,true);
+      if (extraPosns && extraPosns.length === 3)
+        Logger.log('Positions captured for ' + runnerFullName+' ('+eventName+'): '+extraPosns);
+      if (extraPosns) {
+        positionsByRunner[runnerFullName] = {
+          gcPosition: extraPosns[2],
+          acPosition: extraPosns[0],
+          agPosition: extraPosns[1]
+        };
+      }
+    } catch (err) {
+      Logger.log('ERROR: Failed to assess positions for '+runnerFullName +' who ran at ' +
+        eventName+': '+err);
+    }
+  }
+  Logger.log('INFO: Assessed positions for '+Object.keys(positionsByRunner).length+'/'+
+    eventRunners.length+' runners at '+eventName);
+  return positionsByRunner;
+}
+
+/**
+ * Embryonic alternative to ImportResultsForEachRunner (for large clubs)
+ */
+async function ImportClubResults(
+  effectiveDate="2026-11-28")
+{
+  await OpenChromeBrowser();
+  let eventsRunners = await GetClubEventsRunners(effectiveDate);
+  for (let i=0; i<eventsRunners.length; i++) {
+    let positionsByRunner = await GetClubRunnersPositions(
+      eventsRunners[i].runners,
+      eventsRunners[i].eventName,
+      eventsRunners[i].eventUrl
+    );
+    Logger.log(JSON.stringify(positionsByRunner,null,2));
+    // Import results for filtered runners at a single event (where positions known)
+    // ImportResultForEachRunner(effectiveDate,positionsByRunner);
+  }
+  await CloseChromeBrowser();
+}
+
+async function ImportRunnerResult(index,runners,eventDate,eventsRunners) {
   let runner = runners[index];
   let runnerName = runner[0];     // col A for first name
   let runnerNameId = runnerName+'_'+index;
@@ -948,8 +1147,8 @@ async function ImportRunnerResult(index,runners,eventDate,eventsResults) {
   if (isNaN(parkrunnerId)) {
     if (tc.debug) Logger.log('WARNING: Skipping invalid parkrunner Id, '+parkrunnerId);
     return true;    // skip
-  } else if (eventsResults &&
-            !eventsResults.some(table => table.includes(runnerFullName))) {
+  } else if (eventsRunners &&
+            !eventsRunners.some(table => table.includes(runnerFullName))) {
     if (tc.debug)
       Logger.log('INFO: Skipping runner, '+runnerFullName+' because did not run or not a member');
     return true;    // skip
@@ -964,7 +1163,8 @@ async function ImportRunnerResult(index,runners,eventDate,eventsResults) {
           tv.numImports++;
           if (tc.debug)
             Logger.log('Appending result positions for unique runner sheet, '+runnerNameId);
-          return AppendPositionsForResult(runnerFullName,resultRange,index,true); // caching
+          return AppendPositionsForResult(runnerFullName,resultRange,index,
+            eventsRunners,true); // caching
         } else {
           tv.importIDX.setValue(index);
           if (tc.debug)
@@ -1017,6 +1217,10 @@ function ImportResultForEachRunner(
     date = new Date();
   if (date)
     eventDate = GetLastSaturday(date);
+  let dateYMD = let = FormatDate(
+    eventDate.toString(),   // dd/MM/yyyy not recognised as a date constructor
+    tc.universalDateFORMAT  // yyyy-MM-dd
+  );
   var startIndex = TrackImportDate(eventDate);
   if (tc.debug)
     Logger.log('Checking for results on event date, '+eventDate
@@ -1026,14 +1230,14 @@ function ImportResultForEachRunner(
     let runners = tv.allRunnersSheet.getRange(
       tc.runnersNameCOLUMN+tc.runnersStartROW+":"+tc.runnersSurnameCOLUMN
     ).getValues().filter(String);
-    return GetEventsResults(eventDate)
+    return GetEventsResults(dateYMD)
       .then(eventsResults => { 
         // EITHER start afresh (new date, index 0) OR continue from previous import (same date, next index)
         let promise = Promise.resolve();  // a promise avoids need for recursion to enforce sequential import
         CleanupImportBatch(reImportResultsFN);    // start with a clean set of triggers!
         for (let index=startIndex; index<runners.length; index++) {
           promise = promise.then(() =>
-            ImportRunnerResult(index,runners,eventDate,eventsResults))
+            ImportRunnerResult(index,runners,eventDate,clubRunnerPositions))
               .then(() => {
                 if (index+1 == runners.length)
                   return; // skip considering need for further import if already on the last runner
@@ -1727,7 +1931,7 @@ async function InstantiateGroupSpreadSheet(
   tv.activeSpreadsheetId = groupSpreadsheetId;
   tv.allRunnersSheet = tv.activeSpreadsheet
     .getSheetByName(tc.runnersSheetNAME) // ...for 1st runner
-  tv.allRunnersSheet.getRange(tc.runnerNameCELL)
+  tv.allRunnersSheet.getRange(tc.groupNameCELL)
     .setValue(groupName);   // file name in A1; assume formula undisturbed?
   tv.allRunnersSheet.getRange(tc.runnersStartROW,1,1,5) // runner in cols A..E
     .setValues([[...runnerNames,gender,email,dob]]);  //  MAP formulae undisturbed
@@ -1888,7 +2092,7 @@ function RecalibrateDoB(runnerNameId,currentResultRange) {
 }
 
 // WARNING: An equivalent function (different globals) exists in CoreCode.gs (for EstimateDoBs)
-function SetGCRRunnerDoB(runnerNameId,revisedDoB) {
+function SetRunnerDoB(runnerNameId,revisedDoB) {
   let [runnerName,runnerIndex] = runnerNameId.split('_');
   runnerIndex = +runnerIndex;   // ensure row number, 3+10=13 (not concatenated as 310) 
   tv.allRunnersSheet
@@ -1997,7 +2201,7 @@ async function SyncPositionsPerRunner(
           +currentDoB+' (Fixed: '+fixedDoB+') was an estimate and may need recalibrated...');
         let revisedDoB = RecalibrateDoB(runnerNameId,resultRange);
         if (revisedDoB)
-          SetGCRRunnerDoB(runnerNameId,revisedDoB);
+          SetRunnerDoB(runnerNameId,revisedDoB);
       }
     }
     return moreBatches;
