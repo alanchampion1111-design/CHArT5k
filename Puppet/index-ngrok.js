@@ -532,12 +532,13 @@ async function sortAgeGrade(thisPage,matchRunner,ageGrade) {
     if (!position)
       throw new Error('Failed to match runner, '+matchRunner+' sorted by '+ageGrade+' within results, '+thisPage.url());
     console.log(ageGrade+' position for matching runner, '+matchRunner+' is '+position+' (out of '+numSortedRunners+'/'+numRunners+')');
-    await sortPositions(thisPage);  // reset for next filter
-    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
     return [position,numRunners];
   } catch (err) {
     console.error(err+' on '+thisPage.url());
     throw err;
+  } finally {
+    await sortPositions(thisPage);  // reset for next filter
+    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
   }
 }
 
@@ -728,7 +729,7 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
 async function filterCategory(
   thisPage,matchRunner,numRunners,
   category,
-  catClass = 'agegroup')  //   // alternatively 'gender'
+  catClass = 'agegroup')  // alternatively 'gender'
 {
   // Assumes default order of run-time position is preset on runner list (position-desc)
   try {
@@ -745,12 +746,13 @@ async function filterCategory(
     if (!position)
       throw new Error('Failed to match runner, '+matchRunner+' filtered by '+category+' within results, '+thisPage.url());
     console.log(category+' position for matching runner, '+matchRunner+' is '+position+' (out of '+numFilteredRunners+'/'+numRunners+')'); 
-    await removeFilter(thisPage,category);  // click x on any filter
-    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
     return position;
   } catch (err) {
     console.error(err+' on '+thisPage.url());
     throw err;
+  } finally {
+    await removeFilter(thisPage,category);  // click x on any filter
+    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
   }
 }
 
