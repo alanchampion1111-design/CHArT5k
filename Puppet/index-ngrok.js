@@ -706,7 +706,11 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
     await thisPage.waitForFunction((selectBASE) => {    // verify No has-items
       var input = document.querySelector(selectBASE);
       return !input || !input.classList.contains('has-items');
-    },{ timeout: loadDetailSECS * 1000 }, selectBASE);
+    },{ timeout: loadDetailSECS*1000 },selectBASE);
+    // await thisPage.waitForFunction(
+    //   (numRunners) => document.querySelectorAll('tr.Results-table-row').length === numRunners,
+    //   { timeout: loadDetailSECS * 1000 },numRunners
+    // );
     console.log('Filter for category, '+category+' removed');
   } catch (err) {
     console.warn('WARNING: No filter for category, '+category+' to remove: '+err);
@@ -743,13 +747,6 @@ async function filterCategory(
     console.log(category+' position for matching runner, '+matchRunner+' is '+position+' (out of '+numFilteredRunners+'/'+numRunners+')'); 
     await removeFilter(thisPage,category);  // click x on any filter
     // await thisPage.reload();    // otherwise reload may trigger a Captcha!
-});
-await thisPage.waitForFunction(
-  (numRunners) => document.querySelectorAll('tr.Results-table-row').length === numRunners,
-  { timeout: loadDetailSECS * 1000 },
-  numRunners
-);
-
     return position;
   } catch (err) {
     console.error(err+' on '+thisPage.url());
