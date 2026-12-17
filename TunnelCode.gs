@@ -645,6 +645,8 @@ function AppendResultRow(
  *  @param {string} matchRunner
  *  @param {string} thisUrl 
  *  @param {string} ageCat 
+ *  @param {string} genderCat (= '' if gender position already known)
+ *  )
  * @return {Promise<Array>} [acPosn,agPosn,gcPosn]
  */
 async function AssessPositions(matchRunner,thisUrl,ageCat,genderCat,cacheUrl=false) {
@@ -652,7 +654,7 @@ async function AssessPositions(matchRunner,thisUrl,ageCat,genderCat,cacheUrl=fal
     +'?url='+thisUrl
     +'&rn='+encodeURIComponent(matchRunner)
     +'&ac='+ageCat
-    +'&gc='+genderCat
+    +'&gc='+genderCat      // possibly blank if already taken from club report
     // +'&ag='Age-Grade'   // assume internal default
     +'&cache='+cacheUrl;   // only cache on import for event-date / latest date
   try {
@@ -1016,7 +1018,7 @@ async function GetClubEventsRunners(
                 parkrunnerId: parkrunnerId,
                 runnerFullName: runnerFullName,
                 position: position,
-                genderPos: genderPos,
+                genderPos: genderPos
               });
             }
           }
@@ -1093,14 +1095,14 @@ async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
       let ageCat = tv.allRunnersSheet
         .getRange(tc.runnersStartROW+runnerIdx,tc.ageCatNowCOL)
         .getValue();  // TBD: age-grade based on TODAY but ought to be based on event date!
-      let genderCat;  // derive from ageCat
+      let genderCat;  // derive from ageCat BUT replace by '' because already known
       [genderCat,ageCat] = GetCategories(eventUrl,ageCat);  // naturalise (language-based)
-      let extraPosns = await AssessPositions(runnerFullName,eventUrl,ageCat,genderCat,true);
+      let extraPosns = await AssessPositions(runnerFullName,eventUrl,ageCat,'',true); // skip genPos
       if (extraPosns && extraPosns.length === 3)
         Logger.log('Positions captured for ' + runnerFullName+' ('+eventName+'): '+extraPosns);
       if (extraPosns) {
         positionsByRunner[runnerFullName] = {
-          gcPosition: extraPosns[2],
+          gcPosition: clubRunner.genderPos,   // c/fwd from club report (instead of counting)
           acPosition: extraPosns[0],
           agPosition: extraPosns[1]
         };
