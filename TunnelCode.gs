@@ -1124,7 +1124,6 @@ async function ImportClubResults(
   effectiveDate="2026-11-28")
 {
   await OpenChromeBrowser();
-  PauseCalcsOnCapture();
   let eventsRunners = await GetClubEventsRunners(effectiveDate);
   for (let i=0; i<eventsRunners.length; i++) {
     let positionsByRunner = await GetClubRunnersPositions(
@@ -1133,10 +1132,11 @@ async function ImportClubResults(
       eventsRunners[i].eventUrl
     );
     Logger.log(JSON.stringify(positionsByRunner,null,2));
+    // PauseCalcsOnCapture();
     // Import results for filtered runners at a single event (where positions known)
     // ImportResultForEachRunner(effectiveDate,positionsByRunner);
+    // ResumeCalcsOnCapture();
   }
-  ResumeCalcsOnCapture();
   await CloseChromeBrowser();
 }
 
