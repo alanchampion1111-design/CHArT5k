@@ -1121,7 +1121,7 @@ async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
  * Embryonic alternative to ImportResultsForEachRunner (for large clubs)
  */
 async function ImportClubResults(
-  effectiveDate="2026-11-28")
+  effectiveDate="2026-12-12")
 {
   await OpenChromeBrowser();
   let eventsRunners = await GetClubEventsRunners(effectiveDate);
