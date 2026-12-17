@@ -1,6 +1,12 @@
 // 1. Collated Distribution Router (Connects to sources mastered on CHArT5k Planet Hub)
 
 // 1a. All menu entry points (Ctrl-Alt-Shift-0..9)
+function ImportClubResults(eventDate) {            // on trial for large clubs
+  CHArT5kPlanet.ImportClubResults(eventDate);      // date format is yyyy-MM-dd
+}
+function GetClubEventsRunners(eventDate) {
+  CHArT5kPlanet.GetClubEventsRunners(eventDate);
+}
 function ImportResultForEachRunner(eventDate) {    // also a nested function from 1b. ImportSchedule and 1c. ReImport... (default latest Saturday)
   CHArT5kPlanet.ImportResultForEachRunner(eventDate);
 }
