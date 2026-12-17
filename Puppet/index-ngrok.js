@@ -56,8 +56,8 @@ const pageSECS = 4;      // Add a variable human gap to reduce detection
 const minRunnerTableCOUNT = 3;  // 3 for a 5k runner
 const loadSECS = 25;            // max time to load each runner's results page
 const minClubTableCOUNT = 1;    // 1..10+ tables for event locations for a family/club? 
-const loadDetailSECS = 20;      // max time to load any event results page or global site consolidated club results page
-let isLaunching = false; // PREVENT concurrent re-launch spikes inside loadUrl
+const loadDetailSECS = 12;      // max time to load any event results page or global site consolidated club results page
+let isLaunching = false;        // PREVENT concurrent re-launch spikes inside loadUrl
 
 /**
  *  Launches a Chrome browser (which may be headless) without execution limits.
@@ -531,8 +531,9 @@ async function sortAgeGrade(thisPage,matchRunner,ageGrade) {
     let position = getMatchName(sortedRunners,matchRunner);
     if (!position)
       throw new Error('Failed to match runner, '+matchRunner+' sorted by '+ageGrade+' within results, '+thisPage.url());
-    await thisPage.reload();    // reset for next filter
     console.log(ageGrade+' position for matching runner, '+matchRunner+' is '+position+' (out of '+numSortedRunners+'/'+numRunners+')');
+    await sortPositions(thisPage);  // reset for next filter
+    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
     return [position,numRunners];
   } catch (err) {
     console.error(err+' on '+thisPage.url());
@@ -705,7 +706,7 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
     await thisPage.waitForFunction((selectBASE) => {    // verify No has-items
       var input = document.querySelector(selectBASE);
       return !input || !input.classList.contains('has-items');
-    },selectBASE);
+    },{ timeout: loadDetailSECS * 1000 }, selectBASE);
     console.log('Filter for category, '+category+' removed');
   } catch (err) {
     console.warn('WARNING: No filter for category, '+category+' to remove: '+err);
@@ -739,8 +740,16 @@ async function filterCategory(
     let position = getMatchName(filteredRunners,matchRunner);
     if (!position)
       throw new Error('Failed to match runner, '+matchRunner+' filtered by '+category+' within results, '+thisPage.url());
-    await thisPage.reload();    // reset for next filter
     console.log(category+' position for matching runner, '+matchRunner+' is '+position+' (out of '+numFilteredRunners+'/'+numRunners+')'); 
+    await removeFilter(thisPage,category);  // click x on any filter
+    // await thisPage.reload();    // otherwise reload may trigger a Captcha!
+});
+await thisPage.waitForFunction(
+  (numRunners) => document.querySelectorAll('tr.Results-table-row').length === numRunners,
+  { timeout: loadDetailSECS * 1000 },
+  numRunners
+);
+
     return position;
   } catch (err) {
     console.error(err+' on '+thisPage.url());
@@ -759,7 +768,7 @@ exports.filterUrl = async (req,res) => {
   let matchRunner = decodeURIComponent(req.query?.rn || 'Dave BUSH');  // Sample runner at Havant parkrun #638
   let ageCat = req.query?.ac       || 'VM55-59';      // Age-Category filter for matching Dave (expect 2)
   let ageGrade = req.query?.ag     || 'Age-Grade';    // Age-Grade (%age) &sort for matching Dave (expect 8)
-  let genderCat = req.query?.gc    || 'Male';         // Gender category filter for matching Dave (expect 11)
+  let genderCat = req.query?.gc    || '';         // Gender category filter for matching Dave (expect 11)
   let caching = Boolean(req.query?.cache === 'true');     // No caching in catch-up mode on a single runner at different events
 // begin
   console.log('thisUrl: '+thisUrl);
@@ -797,7 +806,9 @@ exports.filterUrl = async (req,res) => {
       // 2. Filter by Age-Category to get ageCat position of matchRunner
       let acPosition = await filterCategory(thisPage,matchRunner,numRunners,ageCat);
       // 3. Filter by Gender if need to get genderCat position of matchRunner
-      let gcPosition = await filterCategory(thisPage,matchRunner,numRunners,genderCat,'gender');
+      let gcPosition = genderCat
+        ? await filterCategory(thisPage,matchRunner,numRunners,genderCat,'gender')
+        : null;
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       // res.status(200).json({acPosition,agPosition});      // in expected order
       res.end(JSON.stringify({acPosition,agPosition,gcPosition}));    // in expected order
