@@ -353,7 +353,7 @@ async function loadUrl(thisUrl,
     } else
       console.log('INFO: First page goto in session - zero pacing delay needed');
     lastGotoTimestamp = Date.now();    // take account of delays in processing the data since prev Url
-    await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: 11000});    // alternatively, networkidle0
+    await thisPage.goto(thisUrl,{waitUntil: 'domcontentloaded',timeout: timeSecs*1000});    // alternatively, networkidle0
     await thisPage.waitForNavigation    // required because content may not be filterable!
       ({waitUntil: 'networkidle2', timeout: pageSECS*1000})
       .catch(e => console.log('INFO: Navigation settled or already idle.'));
