@@ -54,9 +54,9 @@ const launchSECS = 50;   // initial first page load timeout
 const minPageSECS = 12;  // Assume 10 seconds BETWEEN page accesses on parkrun site (robot) relying on stealth mode?
 const pageSECS = 4;      // Add a variable human gap to reduce detection
 const minRunnerTableCOUNT = 3;  // 3 for a 5k runner
-const loadSECS = 25;            // max time to load each runner's results page
+const loadSECS = 30;            // max time to load each runner's results page
 const minClubTableCOUNT = 1;    // 1..10+ tables for event locations for a family/club? 
-const loadDetailSECS = 12;      // max time to load any event results page or global site consolidated club results page
+const loadDetailSECS = 35;      // max time to load any event results page or global site consolidated club results page
 let isLaunching = false;        // PREVENT concurrent re-launch spikes inside loadUrl
 
 /**
