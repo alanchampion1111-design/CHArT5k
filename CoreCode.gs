@@ -54,8 +54,8 @@ const cc = {
   emailCOL: 4,                // Runners email access per runner in column D
   runnersDoBCOLUMN: "E",      // Runners DoB in column E
   hasPosnsCOLUMN: "L",        // ...has Positions up-to-date (I3:I) based on genderPosnCOL
-  numRunsCOL: 13,             // Runners number of runs in column M
-  runnersNumRunsCOLUMN: "M",  // Runners number of runs in column M
+  numRunsCOL: 14,             // Runners number of runs in column N
+  runnersNumRunsCOLUMN: "N",  // Runners number of runs in column N
   resultsDateCOLUMN: "B",     // results Dates on each runner's result sheet
   maxChangeROWS: 3,           // restrict updates by Editors to recent results
   dateFORMAT: 'd-MMM-yy',
@@ -1600,7 +1600,7 @@ const eventTRIGGERS = [
   ["ImportSchedule","time-based","Import Exec","Import"],
   ["ChartSchedule","time-based","Chart Exec","Chart"],
   ["ExtractSchedule","time-based","Extract Exec","Extract"],
-  ["onEditDetectNeedToReprotect","From spreadsheet - On edit","Non-Parkruns?","Protect"]
+  ["ProtectSchedule","From spreadsheet - On edit","Non-Parkruns?","Protect"]
 ];
 
 const planetSLOTS = {   // import schedules
@@ -1608,10 +1608,10 @@ const planetSLOTS = {   // import schedules
   Earth:   0,    // CHAMPION Parkrunners sandbox (11:00 < 30 mins)
   Mars:    0.5,  // Cheltenham Tri Clubrunners (20+ members -> 11:30 < 30 mins)
   Venus:   1.0,  // Christchurch Runners (40+ members -> 12:00 < 1 hr)
-  Neptune: 8.0,  // WHEELER Parkrunners (50+ members -> 1:00 1+ hrs?; no club)
-  Uranus:  6.5,  // Overton Harriers & AC (80+ members -> 17:30 ~1.5 hrs)
-  Saturn:  4.5,  // Witney Road Runners (150+ members -> 15:30 ~2 hrs)
-  Jupiter: 2.0   // Poole AC Parkrunners (200+ members -> 13:00 ~2.5 hrs)
+  Neptune: 10.0, // WHEELER Parkrunners (50+ members -> 21:00 1+ hrs?; no club)
+  Uranus:  11.5, // Overton Harriers & AC (80+ members -> 22:30 ~1.5 hrs)
+  Saturn:  7.0,  // Witney Road Runners (150+ members -> 18:00 ~3 hrs)
+  Jupiter: 2.0   // Poole AC Parkrunners (200+ members -> 13:00 ~5 hrs)
 };
 
 /**
@@ -2491,9 +2491,9 @@ function SetWeeklyPlanetSchedule() {
       ? 1.0 // 1 hr
       : (numRunners<100)  // small club
         ? 1.5
-        : (numRunners<175)
-          ? 2.0
-          : 2.5;
+        : (numRunners<200)
+          ? 3.5
+          : 5;
   startTime += postImportMINS;
   SchedulePhase(planet,startTime,'Chart');
   // 3. Extract Schedule;
