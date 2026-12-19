@@ -72,7 +72,7 @@ const cc = {
   meritFavEventRUNS: 50,  // threshhold for favoured Event venue for 2nd filtered trend chart
   sinceYearCELL: "G1",    // Runners cell identifies the start year for 3rd focussed chart
   meritNumRunsCELL: "H1", // threshhold of runners who merit a 3rd focussed trend chart
-  planetNameCELL: "AB1",  // holds unique planet name (per star). - e.g. Mercury
+  planetNameCELL: "AC1",  // holds unique planet name (per star). - e.g. Mercury
   numRunsCELL: "F1",      // total number of events run on runner's Results sheet
   resultsTempAgeCatCELL: "G1",  // when DoB omitted initially, at least retain the Age Category temporarily
   resultTABLE: 'Event',   // First Header title in Results sheet
