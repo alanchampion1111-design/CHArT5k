@@ -58,7 +58,7 @@ Overall design context:
         b.  Satellite hub is a library that comprises centrally managed copies of both scripts copied from Earth.
         c.  Other Planets contain a Router.gs that directs all functional entrypoints to the Satellite hub,
             as well as each having an identical copy of appsscript.json (for constructing the 'parkrun' menus options).
-i
+
     Moon: The App comprises three layers:
         a.  PullCode.gs complements the export from each and every Planet into the CHArT5k Spreadsheet
         b.  AppCode.gs, Index.html & JavaScript.html provide the driving experience to "telescope" to the relevant
@@ -165,7 +165,8 @@ const tc = {
   parkrunnerIdINDEX: 9,       // Runners parkrun barcodes in column J (for arrays or range offsets)   
   parkrunnerIdCOLUMN: "J",    // Runners parkrun barcode in column J
   hasResultsCOLUMN: "K",      // ...results exist (D3:D), with Parkrunner Id in col J
-  hasPosnsCOLUMN: "L",        // ...has Positions up-to-date (I3:I) based on genderPosnCOL
+  hasPosnsCOLUMN: "L",        // ...has Positions up-to-date based on genderPosnCOL in resuls (I3:I)
+  toDoCOLUMN: "M",            // ...actively needing "to do" import results on import date
   resultsStartROW: 3,
   groupNameCELL: 'A1',        // Club name on Runners sheet (link to parkrun if exists) 
   runnerNameCELL: 'A1',       // full name of runner in EACH runner's Results sheet
@@ -213,7 +214,7 @@ tv.activeSpreadsheetId = tv.activeSpreadsheet.getId();       // the originator I
 tv.allRunnersSheet = tv.activeSpreadsheet   // MUST redo after a dynamic shift during spawning
   .getSheetByName(tc.runnersSheetNAME);     // ...for new runners from initiating Spreadsheet
 tv.clubNAME = tv.activeSpreadsheet.getRange(tc.groupNameCELL).getValue();
-tv.isClubLARGE = tv.activeSpreadsheet.getRangeByName("LARGE_CLUB").getValue();    // TRUE if number of members is over 100 (for performance tuning)
+tv.isClubLARGE = tv.activeSpreadsheet.getRangeByName("LARGE_CLUB").getValue();    // true if number of members is over 100 (for performance tuning)
 tv.calcsPAUSED = tv.activeSpreadsheet.getRangeByName("CALCS_PAUSED");             // toggles true/false during import/catch-up (for large clubs)
 tv.importDATE = tv.activeSpreadsheet.getRangeByName("IMPORT_DATE");               // Track latest import date (dd/MM/yyyy aligned with parkrun format)
 tv.importCLUB = tv.activeSpreadsheet.getRangeByName("IMPORT_CLUB");               // Identifies the parkrun club(/family) group id (linked report filters import)
@@ -221,6 +222,8 @@ tv.importIDX = tv.activeSpreadsheet.getRangeByName("IMPORT_IDX");               
 tv.importCNT = tv.activeSpreadsheet.getRangeByName("IMPORT_CNT");                 // Track number of imports/updates who ran on import date
 tv.importSECS = tv.activeSpreadsheet.getRangeByName("IMPORT_SECS").getValue();    // avoid hitting maxTimeSECS:  ~3-8 imports before recursive reimport
 Logger.log('IMPORT_SECS: '+tv.importSECS);
+tv.importTODO = tv.activeSpreadsheet.getRangeByName("IMPORT_TODO")                // previous hangover expected false
+Logger.log('IMPORT_TODO: '+tv.importTODO.getValue());
 tv.batchSIZE = tv.activeSpreadsheet.getRangeByName("BATCH_SIZE").getValue();      // avoid hitting maxTimeSECS:  ~7-10 sets of positions before recursive batch
 Logger.log('BATCH_SIZE: '+tv.batchSIZE);
 tv.browserURL = tv.activeSpreadsheet
@@ -908,10 +911,12 @@ function TrackImportDate(eventDate) {
     Logger.log('Import date: '+eventDate+' ('+prevImportDate+')');
   if (eventDate === prevImportDate) {   // continue since assume prev import incomplete
     startIndex = tv.importIDX.getValue();
-  } else {  // fresh import
+  } else {  // fresh import - reset + Clear any leftover 'to do' ticks from an earlier aborted date
     tv.importDATE.setValue(eventDate);
     tv.importIDX.setValue(startIndex);
     tv.importCNT.setValue(0);
+    tv.allRunnersSheet.getRange(tc.toDoCOLUMN+tc.runnersStartROW+":"+tc.toDoCOLUMN).setValue(false);
+    SpreadsheetApp.flush();
   }
   // if (startIndex == 0)  // lazy setting if applied manually (do both!)
   //   tv.importCNT.setValue(0);
@@ -1075,7 +1080,7 @@ async function GetClubEventsRunners(
  *    @param {string} eventName - Venue name (or full eventUrl if passed directly)
  *    @param {string} [eventUrl] - Full event results URL at venue (e.g. 'https://parkrun.org.uk/...')
  *  @returns {Object} Map indexed by runnerFullName -> { gcPosition, acPosition, agPosition }
- *    sets properties, Venue_<parkrun-location>_<ssId>, ready to call ImportClubRunnersResults
+ *    sets properties, Venue_<parkrun-location>_<ssId>, ready to recurse on ImportResultForEachRunner
  */
 async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
   let positionsByRunner = {};
@@ -1102,15 +1107,15 @@ async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
     try {
       let ageCat = tv.allRunnersSheet
         .getRange(tc.runnersStartROW+runnerIdx,tc.ageCatNowCOL)
-        .getValue();  // TBD: age-grade based on TODAY but ought to be based on event date!
-      let genderCat;  // derive from ageCat BUT replace by '' because already known
+        .getValue();  // CAUTION: Age-grade based on TODAY may not suffice - base on event date!?
+      let genderCat;  // derive from ageCat BUT replace by '' because en passent from club report
       [genderCat,ageCat] = GetCategories(eventUrl,ageCat);  // naturalise (language-based)
-      let extraPosns = await AssessPositions(runnerFullName,eventUrl,ageCat,'',true); // skip genPos
+      let extraPosns = await AssessPositions(runnerFullName,eventUrl,ageCat,'',true); // omit genderCat
       if (extraPosns && extraPosns.length !== 0)
-        Logger.log('Extra positions captured for ' + runnerFullName+' ('+eventName+'): '+extraPosns);
+        Logger.log('Extra positions captured for '+runnerFullName+' ('+eventName+'): '+extraPosns);
       if (extraPosns) {
         positionsByRunner[runnerFullName] = {
-          gcPosition: clubRunner.genderPos,   // c/fwd from club report (instead of counting)
+          gcPosition: clubRunner.genderPos,   // c/fwd from club report (instead of counting genderCat)
           acPosition: extraPosns[0],
           agPosition: extraPosns[1]
         };
@@ -1122,9 +1127,10 @@ async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
   }
   Logger.log('INFO: Assessed positions for '+Object.keys(positionsByRunner).length+'/'+
     eventRunners.length+' runners at '+eventName);
-  let venuePropKey = 'Venue_'+eventName+'_'+tv.activeSpreadsheetId;
-  PropertiesService.getScriptProperties().setProperty(
-    venuePropKey,   // ready to recurse import filtered by this set of runners, connveniently with...
+  let venueAbbrev = eventName.toLowerCase().replace(/[\s']/g,'');
+  let venuePropKey = 'Venue_'+venueAbbrev+'_'+tv.activeSpreadsheetId;
+  let props = PropertiesService.getScriptProperties();
+  props.setProperty(venuePropKey,   // ready to import, filtered by runners at event, with...
     JSON.stringify(positionsByRunner)   //...these prepared positions (from caching Url)
   );
   Logger.log('INFO: Holding complete set of 3 positions for '+Object.keys(positionsByRunner).length
@@ -1133,7 +1139,7 @@ async function GetClubRunnersPositions(eventRunners,eventName,eventUrl) {
 }
 
 /**
- * Embryonic alternative to ImportResultsForEachRunner (for large clubs)
+ * Embryonic alternative to ImportResultForEachRunner (for large clubs)
  */
 async function ImportClubResults(
   effectiveDate="2026-12-12")
@@ -1252,45 +1258,67 @@ function ImportResultForEachRunner(
     eventDate.toString(),   // dd/MM/yyyy not recognised as a date constructor
     tc.universalDateFORMAT  // yyyy-MM-dd
   );
-  var startIndex = TrackImportDate(eventDate);
-  if (tc.debug)
-    Logger.log('Checking for results on event date, '+eventDate
-      +' (from runner index, '+startIndex+')');
   let props = PropertiesService.getScriptProperties();
+  var startIndex = TrackImportDate(eventDate);
+  Logger.log('INFO: Checking for results on event date, '+eventDate
+    +' ('+dateYMD+') from runner index, '+startIndex);
   let queuePropKey = 'VenuesQueue_'+tv.activeSpreadsheetId+'_'+dateYMD;
   return OpenChromeBrowser()
     .then(async () => {   // Browser always launched beforehand...
       let runners = tv.allRunnersSheet.getRange(
         tc.runnersNameCOLUMN+tc.runnersStartROW+":"+tc.runnersSurnameCOLUMN
       ).getValues();
-      let rawQueue = props.getProperty(queuePropKey);   // intial load of venue queue  @ date (on this SS)
+      let okResults = tv.allRunnersSheet.getRange(
+        tc.hasResultsCOLUMN+tc.runnersStartROW+":"+tc.hasResultsCOLUMN
+      ).getValues().map(x => x[0]);
+      let toDoRange = tv.allRunnersSheet.getRange(
+        tc.toDoCOLUMN+tc.runnersStartROW+":"+tc.toDoCOLUMN);
+      let toDoRunners = toDoRange.getValues().map(r => r[0] === true);      // column M
+      let toDoAnyRunner = tv.importTODO.getValue();     // in M1 is true if any M3:M is true
+      let rawQueue = props.getProperty(queuePropKey);   // initial load of venue queue @ date (on this SS)
       let venuesQueue = rawQueue
         ? JSON.parse(rawQueue)
-        : null;
-      if (!venuesQueue) { // check if mode A for venue-based import?
+        : [];
+      if (startIndex > 0) {   // Assume Mode B continuing (with/without single runner venues)
+        if (rawQueue)         //  ...and force Mode A queue to empty
+          props.deleteProperty(queuePropKey); //  overrides venue-based order, typically already completed
+        venuesQueue = [];
+        toDoRunners[startIndex] = true;   // start with this specifically (to cater for missed runner)
+        toDoRange.getCell(startIndex+1,1).setValue(true);    // set active on sheet (1-based)
+      } else if (venuesQueue.length === 0 && !toDoAnyRunner) {    // check if mode A for venue-based import?
         let fetchedVenues = await GetClubEventsRunners(dateYMD);
         if (fetchedVenues && fetchedVenues.length > 0) {
           venuesQueue = fetchedVenues;
           props.setProperty(queuePropKey,JSON.stringify(venuesQueue));
+          let reportSet = {};
+          for (let v of venuesQueue)
+            for (let r of v.runners)
+              reportSet[r.runnerFullName] = true;
+          toDoRunners = runners.map((r,idx) => okResults[idx] && Boolean(reportSet[r.join(' ')]));
         } else {
           venuesQueue = [];  // No report available -> assume mode B throughout - individual import
+          toDoRunners = okResults.slice();
         }
-      }
+        toDoRange.setValues(toDoRunners.map(f => [f]));
+      } // Col. M3:M has ticks for potential runners - initially all if no report
       CleanupImportBatch(reImportResultsFN);    // Ready to start with a clean set of triggers!
       if (venuesQueue.length > 0 && venuesQueue[0].runners.length > 1) {  // Mode A: venue-based recursion
         let currentVenue = venuesQueue[0];
-        let venuePropKey = 'Venue_' + currentVenue.eventName + '_' + tv.activeSpreadsheetId;
+        let venueAbbrev = currentVenue.eventName.toLowerCase().replace(/[\s']/g,'');
+        let venuePropKey = 'Venue_'+venueAbbrev+'_'+tv.activeSpreadsheetId;
         let rawVenuePosns = props.getProperty(venuePropKey);
         if (!rawVenuePosns) {   // Pre-fetch all positions for currentVenue, then recurse from top venue
           Logger.log('INFO: Mode A. Pre-fetching positions for venue, '+currentVenue.eventName+
             ' ('+currentVenue.runners.length+' club runners)');
-          await GetClubRunnersPositions(currentVenue.runners, currentVenue.eventName, currentVenue.eventUrl);
+          await GetClubRunnersPositions(currentVenue.runners,currentVenue.eventName,currentVenue.eventUrl);
           return Promise.reject('Avoid timeout');  // recurse immediately, so venue starts with 6-min slot
         }
         let clubRunnerPositions = JSON.parse(rawVenuePosns);  // Import for currentVenue, shift until done
         for (let index=0; index<runners.length; index++) {    // Mode A loop for filtered runners
+          if (!toDoRunners[index])     // prefiltered, include scenario where toDo runner unticked
+            continue;                       // already done? or did not run
           let runnerFullName = runners[index].join(' ');
-          if (!clubRunnerPositions[runnerFullName])
+          if (!clubRunnerPositions[runnerFullName])   // filtered by toDoRunners faster?
             continue;
           let remainingTimeSecs = tc.maxTimeSECS-Math.floor((new Date().getTime()-tv.startTime)/1000);
           if (tc.debug)
@@ -1303,6 +1331,8 @@ function ImportResultForEachRunner(
             return Promise.reject('Avoid timeout');   // recurse to continue same venue
           }
           await ImportRunnerResult(index,runners,eventDate,clubRunnerPositions);
+          toDoRunners[index] = false;   // clear 'to do' on completion (0-based)
+          toDoRange.getCell(index+1,1).setValue(false);    // de-activate on sheet (1-based)
           delete clubRunnerPositions[runnerFullName];       // pop off completed runner, until imported...
           props.setProperty(venuePropKey,JSON.stringify(clubRunnerPositions));  // ...all runners @ event
         }   // ...whereby when current venue completed...
@@ -1313,39 +1343,46 @@ function ImportResultForEachRunner(
           Logger.log('INFO: Completed import at venue, '+currentVenue.eventName+
             ' - recursing to next venue ('+venuesQueue[0].eventName+')');
           return Promise.reject('Avoid timeout');   // recurse next venue (flips to mode B if only 1 runner)
-        } else    // unless all venues completed (with at leasst one runner)
+        } else {    // unless all venues completed (with at leasst one runner)
           props.deleteProperty(queuePropKey);
+          let nextTodo = toDoRunners.indexOf(true);
+          if (nextTodo !== -1) {
+            tv.importIDX.setValue(nextTodo);
+            return Promise.reject('Avoid timeout'); // recurse into Mode B at first remaining 'to do'
+          }
+        }
       } else {    // Mode B: No club report (or small club) OR mop-up tail-ending of single-runner events
-        let singleRunnersSet = null;
+        // let singleRunnersSet = null;
         if (venuesQueue.length > 0) {
-          singleRunnersSet = {};
-          for (let v of venuesQueue)  // Lump runners from remaining sparse venues to minimise recursion 
-            for (let r of v.runners)
-              singleRunnersSet[r.runnerFullName] = true;
-          Logger.log('INFO: Mode B: Mopping up single-runner events '+Object.keys(singleRunnersSet).length+
-            ' single-runner venues (or no club report) from index, '+ startIndex);
+          props.deleteProperty(queuePropKey);  // following mode A, single-runner venues in 'to do' column
+          // singleRunnersSet = {};
+          // for (let v of venuesQueue)  // Lump runners from remaining sparse venues to minimise recursion 
+          //   for (let r of v.runners)
+          //    singleRunnersSet[r.runnerFullName] = true;
+          Logger.log('INFO: Mode B: Mopping up single-runner events '+venuesQueue.length+
+            ' single-runner venues (or no club report) from index, '+startIndex);
         }
         for (let index=startIndex; index<runners.length; index++) {   // Mode B loop for (remaining) runners
-          let runnerFullName = runners[index].join(' ');
-          if (singleRunnersSet && !singleRunnersSet[runnerFullName])
-            continue;
-          if (index+1 < runners.length) {
-            let remainingTimeSecs = tc.maxTimeSECS-Math.floor((new Date().getTime()-tv.startTime)/1000);
-            if (tc.debug)
-              Logger.log('Script time remaining: '+remainingTimeSecs+' seconds '+
-                '(with '+tv.importSECS+' needed)');
-            if (remainingTimeSecs < tv.importSECS) {
-              tv.importIDX.setValue(index+1); // track next index to continue
-              Logger.log('WARNING: Insufficient time (needing '+tv.importSECS+' but only '
-                +remainingTimeSecs+' secs remain) - recursing beyond index, '+index);
-              return Promise.reject('Avoid timeout'); // recurse to continue from index
-            }
+          if (!toDoRunners[index])     // if follow-up from A, only single-runner events remain ticked
+            continue;                       // already done? or did not run
+          let remainingTimeSecs = tc.maxTimeSECS-Math.floor((new Date().getTime()-tv.startTime)/1000);
+          if (tc.debug)
+            Logger.log('Script time remaining: '+remainingTimeSecs+' seconds '+
+              '(with '+tv.importSECS+' needed)');
+          if (remainingTimeSecs < tv.importSECS) {
+            tv.importIDX.setValue(index); // track current unticked index to continue
+            Logger.log('WARNING: Insufficient time (needing '+tv.importSECS+' but only '
+              +remainingTimeSecs+' secs remain) - recursing from index, '+index);
+            return Promise.reject('Avoid timeout'); // recurse to continue from index
           }
           await ImportRunnerResult(index,runners,eventDate,null);
+          toDoRunners[index] = false;   // clear 'to do' on completion (including initial manual case?)
+          toDoRange.getCell(index+1,1).setValue(false);    // de-activate on sheet (1-based)
         }
-        if (venuesQueue.length > 0)   // cleaning up finally (all remaining as if one venue)
-          props.deleteProperty(queuePropKey);
       }
+      toDoAnyRunner = tv.importTODO.getValue();   // in M1 is true if any M3:M is true
+      if (!toDoAnyRunner)
+        tv.importIDX.setValue(runners.length);    // confirm final index if no more runners to do
       CleanupImportBatch(reImportResultsFN);
       let activeKey = 'Active_Import_'+tv.activeSpreadsheetId;
       if (props.getProperty(activeKey) === 'true') {
