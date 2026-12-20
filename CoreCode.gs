@@ -494,7 +494,7 @@ function onSelectionChange(e) {
   if (range.getColumn() !== cc.scrollCOL) return
   var resultsSheet = e.source.getActiveSheet();
   // Skip sheet if table does not contain Event results
-  if (resultsSheet.getRange(cc.eventHeaderCELL).getValue() !== cc.resultTABLE) return;
+  if (resultsSheet.getRange(cc.eventHeaderCELL).getValue() !== cc.resultTLE) return;
   // Skip also if first result has not been entered (and cleaned manually)
   if (resultsSheet.getRange(cc.firstResultCELL).getValue() === "") return;
   ScrollBeyondLastResult();
@@ -1619,7 +1619,7 @@ const planetSLOTS = {   // import schedules
  */
 function GetOverview() {
   var overviewTable=[["Overview","Value"]];  // single column of values mainly...
-  overviewTable.push(["Planet","=Runners!AB1"]);
+  overviewTable.push(["Planet","=Runners!"+planetNameCELL]);
   overviewTable.push(["Spreadsheet",cv.activeSpreadsheetName]);
   overviewTable.push(["SS Id",cv.activeSpreadsheetId]);
   let ownerEmail = cv.activeSpreadsheet.getOwner().getEmail();
