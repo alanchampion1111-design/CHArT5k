@@ -1621,7 +1621,7 @@ const planetSLOTS = {   // for ImportSchedule
  */
 function GetOverview() {
   var overviewTable=[["Overview","Value"]];  // single column of values mainly...
-  overviewTable.push(["Planet","=Runners!"+planetNameCELL]);
+  overviewTable.push(["Planet","=Runners!"+cc.planetNameCELL]);
   overviewTable.push(["Spreadsheet",cv.activeSpreadsheetName]);
   overviewTable.push(["SS Id",cv.activeSpreadsheetId]);
   let ownerEmail = cv.activeSpreadsheet.getOwner().getEmail();
