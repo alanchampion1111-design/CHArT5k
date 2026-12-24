@@ -2,8 +2,8 @@
 /
 / This is a client-end Google App Script that resides within the Family Template
 / Google Spreadsheet.  The scope here is limited to local synchronous functions 
-/ that are NOT dependent on GCR functions.  These werw developed as part of phase I
-/ although significantly upgraded as a consequence of later phases .
+/ that are NOT dependent on tunnelled scraping functions.  This was developed as part of
+/ phase I although significantly upgraded as a consequence of later phases .
 / The primary five entry-point functions that are bound to macros & keys are:
 /   1.  Protect results for each runner (simplified to latest results only)
 /       (ProtectEachRunnerResultsSheets - Ctrl+Alt+Shift+4)
@@ -12,9 +12,9 @@
 /   3.  Chart all from Divisions (executed in 4 batches)
 /       (ChartAllFromDivisions          - Ctrl+Alt+Shift+6)
 /   4.  Append non-parkrun result
-/       (AppendNonParkrunResult)
+/       (AppendNonParkrunResult         - Ctrl+Alt+Shift+3)
 /   5.  Extract abstract for App (triggered after 3. Chart)
-/       (ExtractAbstractForApp)
+/       (ExtractAbstractForApp from ExtractSchedule)
 /---------------------------------------------------------------------------------------
  */
 
@@ -1603,15 +1603,17 @@ const eventTRIGGERS = [
   ["ProtectSchedule","From spreadsheet - On edit","Non-Parkruns?","Protect"]
 ];
 
-const planetSLOTS = {   // import schedules
+const planetSLOTS = {   // for ImportSchedule
   Mercury: 0,    // Family / Club Template assuming on a new Star tunnel (11:00)
-  Earth:   0,    // CHAMPION Parkrunners sandbox (11:00 < 30 mins)
-  Mars:    0.5,  // Cheltenham Tri Clubrunners (20+ members -> 11:30 < 30 mins)
-  Venus:   1.0,  // Christchurch Runners (40+ members -> 12:00 < 1 hr)
-  Neptune: 10.0, // WHEELER Parkrunners (50+ members -> 21:00 1+ hrs?; no club)
-  Uranus:  11.5, // Overton Harriers & AC (80+ members -> 22:30 ~1.5 hrs)
-  Saturn:  7.0,  // Witney Road Runners (150+ members -> 18:00 ~3 hrs)
-  Jupiter: 2.0   // Poole AC Parkrunners (200+ members -> 13:00 ~5 hrs)
+  // on the Sun (harmless tunnel):
+  Earth:   0,     // CHAMPION Parkrunners sandbox (11:00 < 30 mins)
+  Mars:    0.5,   // Cheltenham Tri Clubrunners (20+ members -> 11:30 < 30 mins)
+  Venus:   1.0,   // Christchurch Runners (40+ members -> 12:00 < 1 hr)
+  Neptune: 2.0,   // WHEELER Parkrunners (50+ members -> 13:00 1+ hrs?; no club)
+  Uranus:  3.5,   // Overton Harriers & AC (80+ members -> 14:30 ~1.5 hrs)
+  Saturn:  5.0,   // Witney Road Runners (175+ members -> 16:00 ~3 hrs)
+  // on a different star (doormat tunnel)...
+  Jupiter: 1.0    // Poole AC Parkrunners (225+ members -> 12:00 ~5 hrs)
 };
 
 /**
@@ -2461,7 +2463,8 @@ function SchedulePhase(planet,startTime,
 }
 
 /**
- * Establish the weekly trigger schedules for the current spreadsheet (referred to as a Planet, e.g. Earth).
+ * Establish the weekly trigger schedules for the current spreadsheet
+ *  - referred to as a Planet, e.g. Earth.
  * This includes ImportSchedule within TunnelCode.gs preceding follow-up schedules for
  * ChartSchedule and ExtractSchedule.
  */
@@ -2484,8 +2487,8 @@ function SetWeeklyPlanetSchedule() {
     throw new Error('Unknown planet name, "'+planet+'" in '+cc.planetNameCELL);
   }
   SchedulePhase(planet,startTime,'Import'); // NB: 'ImportSchedule' in TunnelCode.gs
-  // 2. Chart Schedule
-  const postImportMINS = (numRunners<25)
+  // 2. Chart Schedule (Earth/Mars/Venus, Neptune/Uranus, Saturn, or Jupiter):
+  const postImportMINS = (numRunners<30)
     ? 0.5 // 30 mins preceding 2. ChartSchedule
     : (numRunners<50)
       ? 1.0 // 1 hr
@@ -2496,10 +2499,10 @@ function SetWeeklyPlanetSchedule() {
           : 5;
   startTime += postImportMINS;
   SchedulePhase(planet,startTime,'Chart');
-  // 3. Extract Schedule;
+  // 3. Extract Schedule (Earth/Mars/Venus/Neptune/Uranus, Saturn, or Jupiter):
   const postChartMINS = (numRunners<100)    // small club   
     ? 0.5 // 30 mins preceding 3. ExtractSchedule
-    : (numRunners<175)
+    : (numRunners<200)
       ? 1.0   // < 1 hr - e.g. Witney Roadrunners
       : 1.5   // < 1.5 hrs - e.g. Poole AC
   startTime += postChartMINS;
