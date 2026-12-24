@@ -1261,11 +1261,11 @@ async function DecideEventorSoleImport(runners,eventDate,startIndex)
     venuesQueue = [];
   } else if (venuesQueue.length === 0 && !toDoAnyRunner) {  // check if mode A for venue-based
     let fetchedVenues = await GetClubEventsRunners(dateYMD);
-    if (fetchedVenues && fetchedVenues.length > 0) {
-      let okResults = tv.allRunnersSheet.getRange(
+    let okResults = tv.allRunnersSheet.getRange(
         tc.hasResultsCOLUMN+tc.runnersStartROW+":"+tc.hasResultsCOLUMN)
           .getValues()
           .map(x => x[0]);
+    if (fetchedVenues && fetchedVenues.length > 0) {
       venuesQueue = fetchedVenues;
       tc.libPROPS.setProperty(queuePropKey,JSON.stringify(venuesQueue));
       let reportSet = {};
