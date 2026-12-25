@@ -697,7 +697,9 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
   const selectOUTPUT = selectBASE+' .item';
   const selectREMOVE = selectOUTPUT+' .remove';
   try {
-    await thisPage.waitForSelector(selectOUTPUT);
+    // await thisPage.waitForSelector(selectOUTPUT);
+    if (!(await thisPage.$(selectOUTPUT)))        // if previous filter failed, dont wait 30 secs!
+      return;
     await thisPage.waitForSelector(selectREMOVE);
     await thisPage.evaluate((selectREMOVE) => {
       document.querySelectorAll(selectREMOVE).forEach(btn => btn.click());
@@ -708,10 +710,6 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
       var input = document.querySelector(selectBASE);
       return !input || !input.classList.contains('has-items');
     },{ timeout: loadDetailSECS*1000 },selectBASE);
-    // await thisPage.waitForFunction(
-    //   (numRunners) => document.querySelectorAll('tr.Results-table-row').length === numRunners,
-    //   { timeout: loadDetailSECS * 1000 },numRunners
-    // );
     console.log('Filter for category, '+category+' removed');
   } catch (err) {
     console.warn('WARNING: No filter for category, '+category+' to remove: '+err);
@@ -735,6 +733,11 @@ async function filterCategory(
   try {
     await waitForResults(thisPage);  // filter options useless without the data
     await filterPositions(thisPage,numRunners,category,catClass);
+    await thisPage.waitForFunction(
+      (total) => document.querySelectorAll('tr.Results-table-row').length < total,
+      { timeout: 3000 },
+      numRunners
+    ).catch(() => {});  // fall through cleanly to existing length check if it never shrinks
     let filteredRunners = await getRunnerNames(thisPage);
     // always expect fewer because some unknown or have not specified age/gender
     let numFilteredRunners = filteredRunners.length;
