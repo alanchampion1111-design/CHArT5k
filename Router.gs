@@ -23,9 +23,9 @@ function ReprotectResultsSheetPerRunner() {        // also called from 1e. OnEdi
   CHArT5kPlanet.ReprotectResultsSheetPerRunner();
 }
 function ColourLegendsInDivisions() {              // potentially also called from ChartAllFromDivisions
-  CHArT5kPlanet.ColourLegendsInGroups();
+  CHArT5kPlanet.ColourLegendsInDivisions();
 }
-function ChartAllFromDivisions() {                // also a nested function from 1b. ChartSchedule
+function ChartAllFromDivisions() {                 // also a nested function from 1b. ChartSchedule
   CHArT5kPlanet.ChartAllFromDivisions();
 }
 function AddNewMember() {                // form entry to callback 1d. DoAddNewMember(formData)
