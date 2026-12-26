@@ -644,7 +644,12 @@ async function filterPositions(
   try {
     await thisPage.waitForSelector(selectINPUT);
     await thisPage.click(selectINPUT);          //  1.  Minimise delay by entering category for selection
-    await thisPage.type(selectINPUT,category);
+    await thisPage.type(selectINPUT,
+      /[^\x00-\x7F]/.test(category)      // japanese characters are not valid inputs...
+        ? ' '                            // ...so, as before, entering a space, presents the options
+        : category
+    );
+
     let optionExists = await thisPage.waitForSelector(
         selectCatOPTION,{ visible: true, timeout: 3000 }
       ).catch(() => null);
