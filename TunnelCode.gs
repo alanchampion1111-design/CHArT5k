@@ -153,6 +153,7 @@ Overall design context:
 const tc = {
   debug: true,               // WARNING: may slow down performance if true
   libPROPS: PropertiesService.getScriptProperties(),
+  maxVenueCHUNK: 50,          // at special events, venue-based ordering may need split into chunks
   templateFILENAME: 'Family / Club Template',
   templateFOLDER: 'Spawned',
   familyTYPE: 'Parkrunners',  //
@@ -1239,6 +1240,18 @@ function ClubReportDate(eventDate) {  // returns dateYMD
   );
 }
 
+/**
+ * Determines whether to run venue-based (Mode A) imports from the Consolidated Club Report,
+ * or index-based runner-by-runner (Mode B) imports, initializing or restoring the persisted venue queue
+ * and per-runner 'to do' flags. Venues exceeding 'tc.maxVenueCHUNK' runners are sliced into
+ * sequential chunks so large turnouts complete safely within Apps Script execution limits.
+ *  @param {Array<Array<string>>} runners - 2D array of runner [forename, surname] pairs from the Runners sheet.
+ *  @param {Date|string} eventDate - Target parkrun event date (e.g. '25-Dec-26' or Date object).
+ *  @param {number} startIndex - Zero-based index into 'runners where processing should resume (> 0 forces Mode B).
+ * @returns {Promise<[Array<Object>, Array<boolean>]>} Tuple containing:
+ *   - 'venuesQueue': Ordered list of venue objects ({eventName,eventNum,eventUrl,totalRunners,runners}) to process in Mode A (empty if Mode B).
+ *   - 'toDoRunners': Boolean mask aligned with Runners indicating which members still require import on 'eventDate'.
+ */
 async function DecideEventorSoleImport(runners,eventDate,startIndex)
 {
   let toDoRunners = tv.toDoRange
@@ -1266,7 +1279,18 @@ async function DecideEventorSoleImport(runners,eventDate,startIndex)
           .getValues()
           .map(x => x[0]);
     if (fetchedVenues && fetchedVenues.length > 0) {
-      venuesQueue = fetchedVenues;
+      venuesQueue = [];
+      for (let venueChunk of fetchedVenues) {
+        if (venueChunk.runners.length > maxVenueCHUNK) {
+          for (let i=0; i<venueChunk.runners.length; i+=tc.maxVenueCHUNK) {
+            venuesQueue.push(Object.assign({},venueChunk,{
+              runners: venueChunk.runners.slice(i,i+tc.maxVenueCHUNK)
+            }));
+          }
+        } else {
+          venuesQueue.push(venueChunk);
+        }
+      }
       tc.libPROPS.setProperty(queuePropKey,JSON.stringify(venuesQueue));
       let reportSet = {};
       for (let v of venuesQueue)
@@ -1278,7 +1302,7 @@ async function DecideEventorSoleImport(runners,eventDate,startIndex)
       toDoRunners = okResults.slice();
     }
     tv.toDoRange.setValues(toDoRunners.map(f => [f]));
-  } // Col. M3:M has ticks for potential runners - initially all if no report
+  }    // Col. M3:M has ticks for potential runners - initially all if no report
   return [venuesQueue,toDoRunners];
 }
 
@@ -1296,6 +1320,18 @@ function CheckTimeToRecurse(contextMsg,onTimeoutFn = null) {
   return null;
 }
 
+/**
+ * Executes venue-based imports (Mode A) by popping venue chunks from venuesQueue,
+ * scraping each event's results page once via Puppeteer (caching: true) to capture
+ * gender, age-category, and age-grade positions for all matched club runners,
+ * persisting remaining queue state to Script Properties (at the Satelite Hub), and clearing completed
+ * "to do" flags.
+ *   @param {Array<Array<string>>} runners 2D array of runner [forename, surname] pairs from the Runners sheet.
+ *   @param {Date|string} eventDate Target parkrun event date (e.g. '25/12/2026' or Date object).
+ *   @param {Array<Object>} venuesQueue Mutable FIFO queue of venue chunks {eventName, eventNum, eventUrl, totalRunners, runners}.
+ *   @param {Array<boolean>} toDoRunners Mutable boolean mask aligned with runners tracking remaining runners to import.
+ * @returns {Promise<void>}
+ */
 async function ImportEventsRunnersResults(runners,eventDate,venuesQueue,toDoRunners) {
   let currentVenue = venuesQueue[0];
   let venuePropKey = VenueRunnersPosnsPropKey(currentVenue.eventName);
@@ -1347,6 +1383,17 @@ async function ImportEventsRunnersResults(runners,eventDate,venuesQueue,toDoRunn
   }
 }
 
+/**
+ * Executes Mode B runner-by-runner imports starting from startIndex for any remaining
+ * toDoRunners not resolved via Mode A (such as sole-runner venues or clubs without a
+ * Consolidated Club Report), updating IMPORT_INDEX and clearing each runner's "to do" flag as completed.
+ *   @param {Array<Array<string>>} runners 2D array of runner [forename, surname] pairs from the Runners sheet.
+ *   @param {Date|string} eventDate Target parkrun event date (e.g. '25/12/2026' or Date object).
+ *   @param {Array<Object>} venuesQueue Remaining Mode A venue queue (typically empty when Mode B runs).
+ *   @param {Array<boolean>} toDoRunners Mutable boolean mask aligned with runners indicating members pending import.
+ *   @param {number} startIndex Zero-based index into runners from which to begin the sequential sweep.
+ * @returns {Promise<void>}
+ */
 async function ImportSoleRunnersResults(runners,eventDate,venuesQueue,toDoRunners,startIndex) {
   let dateYMD = ClubReportDate(eventDate);
   let queuePropKey = VenuesQueuePropKey(dateYMD);
