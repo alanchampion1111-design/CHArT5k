@@ -505,7 +505,7 @@ async function sortPositions(
   },order,sortSelector);
   await thisPage.waitForFunction((selectSortedRUNNERS) => {
     return document.querySelectorAll(selectSortedRUNNERS).length > 0;
-  }, {timeout: loadDetailSECS*1000},selectSortedRUNNERS);
+  }, {timeout: 5000},selectSortedRUNNERS);
 }
 
 /**
@@ -643,32 +643,20 @@ async function filterPositions(
   console.log('Selector:'+selectCatOPTION);
   try {
     await thisPage.waitForSelector(selectINPUT);
-    await thisPage.click(selectINPUT);                   //  1.  Pre-requisite for selecting drop-down?
-    await thisPage.type(selectINPUT," ");                //      ...to ensure options become visible
-    await new Promise(r => setTimeout(r, 700));
-    await thisPage.waitForSelector(selectOPTIONS,        //  2.  Skip to the multi drop-down list of options
-      {visible: true, timeout: loadDetailSECS*1000});                              //      ...that are visible
-    let optionExists = await thisPage.evaluate((selectCatOPTION,expectedVALUE) =>
-    {
-      let option = document.querySelector(selectCatOPTION);
-      if (option) {
-        option.click();                                  //  3.  Select specific category option (not the first!)
-        return true;
-      } else {
-        console.warn('WARNING: No runners matching '+expectedVALUE+' - consider correcting runner DoB or gender translation?');
-        return false;
-      }
-    },selectCatOPTION,expectedVALUE);
+    await thisPage.click(selectINPUT);          //  1.  Minimise delay by entering category for selection
+    await thisPage.type(selectINPUT,category);
+    let optionExists = await thisPage.waitForSelector(
+        selectCatOPTION,{ visible: true, timeout: 3000 }
+      ).catch(() => null);
     if (optionExists) {
+      await optionExists.click();              //  2.  Select that specific category option
       let filteredOk = await thisPage.waitForFunction((numRunners,selectFilteredRUNNERS) =>
-      {                                                //  4.  Verify by checking reduced no. of runners in table  
+      {                                        //  3.  Verify by checking reduced no. of runners in table  
         return document.querySelectorAll(selectFilteredRUNNERS).length < numRunners;
-      },{timeout: loadDetailSECS*1000},numRunners,selectFilteredRUNNERS);
-      if (filteredOk) {
-        console.log('Successfully filtered '+expectedVALUE);
-        await new Promise(r => setTimeout(r, 700));  // Add an extra beat to ensure table populated
-        // await thisPage.waitForSelector(selectFilteredRUNNERS, { timeout: 3000 }).catch(() => {});
-      }
+      },{timeout: 5000},numRunners,selectFilteredRUNNERS);
+      console.log('Successfully filtered '+expectedVALUE);
+    } else {
+      console.warn('WARNING: No runners matching '+expectedVALUE+' - consider correcting runner DoB or gender translation?');
     }
   } catch (err) {
     console.error('ERROR: Unable to click on option with data-value as '+expectedVALUE+'\n'+err);
@@ -697,10 +685,9 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
   const selectOUTPUT = selectBASE+' .item';
   const selectREMOVE = selectOUTPUT+' .remove';
   try {
-    // await thisPage.waitForSelector(selectOUTPUT);
     if (!(await thisPage.$(selectOUTPUT)))        // if previous filter failed, dont wait 30 secs!
       return;
-    await thisPage.waitForSelector(selectREMOVE);
+    await thisPage.waitForSelector(selectREMOVE { timeout: 5000 });
     await thisPage.evaluate((selectREMOVE) => {
       document.querySelectorAll(selectREMOVE).forEach(btn => btn.click());
       // assume table update is instant, if expected data already queried on client browser
@@ -709,7 +696,7 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
     await thisPage.waitForFunction((selectBASE) => {    // verify No has-items
       var input = document.querySelector(selectBASE);
       return !input || !input.classList.contains('has-items');
-    },{ timeout: loadDetailSECS*1000 },selectBASE);
+    },{ timeout: 5000 },selectBASE);
     console.log('Filter for category, '+category+' removed');
   } catch (err) {
     console.warn('WARNING: No filter for category, '+category+' to remove: '+err);
