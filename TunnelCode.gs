@@ -153,7 +153,7 @@ Overall design context:
 const tc = {
   debug: true,               // WARNING: may slow down performance if true
   libPROPS: PropertiesService.getScriptProperties(),
-  maxVenueCHUNK: 50,          // at special events, venue-based ordering may need split into chunks
+  maxVenueCHUNK: 40,          // at special events, venue-based ordering may need split into chunks
   templateFILENAME: 'Family / Club Template',
   templateFOLDER: 'Spawned',
   familyTYPE: 'Parkrunners',  //
@@ -1281,7 +1281,7 @@ async function DecideEventorSoleImport(runners,eventDate,startIndex)
     if (fetchedVenues && fetchedVenues.length > 0) {
       venuesQueue = [];
       for (let venueChunk of fetchedVenues) {
-        if (venueChunk.runners.length > maxVenueCHUNK) {
+        if (venueChunk.runners.length > tc.maxVenueCHUNK) {
           for (let i=0; i<venueChunk.runners.length; i+=tc.maxVenueCHUNK) {
             venuesQueue.push(Object.assign({},venueChunk,{
               runners: venueChunk.runners.slice(i,i+tc.maxVenueCHUNK)
