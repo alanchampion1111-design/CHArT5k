@@ -687,7 +687,7 @@ async function removeFilter(thisPage,category) {    // REDUNDANT since replaced 
   try {
     if (!(await thisPage.$(selectOUTPUT)))        // if previous filter failed, dont wait 30 secs!
       return;
-    await thisPage.waitForSelector(selectREMOVE { timeout: 5000 });
+    await thisPage.waitForSelector(selectREMOVE,{ timeout: 5000 });
     await thisPage.evaluate((selectREMOVE) => {
       document.querySelectorAll(selectREMOVE).forEach(btn => btn.click());
       // assume table update is instant, if expected data already queried on client browser
