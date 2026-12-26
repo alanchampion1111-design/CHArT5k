@@ -37,7 +37,7 @@ function onOpen(event) {
       "\u00A0".repeat(18)+"Ctrl+Alt+Shift+5",
       'ColourLegendsInDivisions')
     .addItem("Chart all from Divisions"+
-      "\u00A0".repeat(11)+"Ctrl+Alt+Shift+6",
+      "\u00A0".repeat(26)+"Ctrl+Alt+Shift+6",
       'ChartAllFromDivisions')
     .addSeparator()
     .addItem("Add new member"+
