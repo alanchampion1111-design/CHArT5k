@@ -2398,7 +2398,9 @@ async function SyncPositionsPerRunner(
       +' (out of '+batchSize+' in this batch)'+morePositions);
     if (updatesApplied === 0) {
       if (CheckConsecFails(runnerNameId))   // 🚨 External Network or parkrun site failed
-        throw new Error('FATAL: Batching aborted to avoid infinite looping because no updates');
+        // mark runner as done (temporarily) and recurse on to next runner since recalibration is poor!
+        // throw new Error('FATAL: Batching aborted to avoid infinite looping because no updates');
+        moreBatches = false;
     } else  // at least one success in batch, reset the panic counter
       ResetConsecFails(runnerNameId); 
     if (numFailures > 4) {    // e.g. 9-4 => 5 fails 
