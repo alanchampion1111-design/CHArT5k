@@ -955,20 +955,41 @@ function ApplyFormatsOnGroupResultsChart (
   perfsRange = groupPerfsRange.offset(1,1,  // Get runners' performances only...
     groupPerfsRange.getNumRows()-1,         // ...ignoring the Date row
     Math.max(1,groupPerfsRange.getNumColumns()-1));     // ...and the runner name column
+  var isPercent  = perfFormat && perfFormat.includes('%');
+  var isPosition = perfFormat && perfFormat.includes('#');
+  var isTime     = !isPercent && !isPosition;        // elapsed duration, [m]m:ss
+  var flatPerfs = perfsValues.flat().reduce((acc, x) => {
+    if (typeof x === 'number' && !isNaN(x)) {
+      acc.push(x);
+    } else if (x instanceof Date && !isNaN(x.getTime())) {  // time durations are NOT dates - rep. as fractions of a day
+      var serialDays = (x.getTime() - Date.UTC(1899, 11, 30)) / 86400000;    // ms per day (anchored on Dec 30, 1899)
+      serialDays -= x.getTimezoneOffset() / 1440;  // local timezone offset is one hour on 1899 dates
+      acc.push(serialDays);
+    }
+    return acc;
+  }, []);
+  var fallbackMin = isPercent
+    ? 0.25                              // 25%
+    : (isPosition ? 1 : 15/1440);       // 1st or 15 mins fast run
+  var fallbackMax = isPercent
+    ? 1.00                              // 100%
+    : (isPosition ? 500 : 70/1440);     // 250th or 70 mins walk
+  var minPerf = flatPerfs.length
+    ? Math.min(...flatPerfs)*(1-padFACTOR)
+    : fallbackMin;
+  if (minPerf < 0) minPerf = fallbackMin;
+  var maxPerf = flatPerfs.length
+    ? Math.max(...flatPerfs)*(1+padFACTOR)
+    : fallbackMax;
   var perfsValues = perfsRange.getValues(); // Values unaffected by formatting
-  var minPerf = Math.min(...perfsValues.flat()
-    .filter(x => x !== null && x !== undefined && x !== ''));
-  minPerf = minPerf*(1-padFACTOR);
-  var maxPerf = Math.max(...perfsValues.flat());
-  maxPerf = maxPerf*(1+padFACTOR);
   perfsRange.setNumberFormat(perfFormat);   // Apply the specified format
-  groupPerfsRange.offset(0,0,1)   // Assume top date row format is ok,,,,
-    .setHorizontalAlignment("center")   // ...align cells to the centre, and
-    .setVerticalAlignment("middle")     // ...middle (based on a tall row), and
-    .setTextRotation(rotateDownANGLE);              // ...rotate text by 90° downwards
-  let numGroupPerfsRows = runnersLegend.length+1; // = num<group>PerfsROWS
-  perfSheet.getRange(perfChartRow,cc.chartCOL,   // Merge the rows for the Chart
-    numGroupPerfsRows,1).merge();       // ...adjusted to # of runners in the group
+  groupPerfsRange.offset(0,0,1)             // Assume top date row format is ok,,,,
+    .setHorizontalAlignment("center")       // ...align cells to the centre, and
+    .setVerticalAlignment("middle")         // ...middle (based on a tall row), and
+    .setTextRotation(rotateDownANGLE);      // ...rotate text by 90° downwards
+  let numGroupPerfsRows = runnersLegend.length+1;  // = num<group>PerfsROWS
+  perfSheet.getRange(perfChartRow,cc.chartCOL,     // Merge the rows for the Chart
+    numGroupPerfsRows,1).merge();           // ...adjusted to # of runners in the group
   return {min: minPerf, max: maxPerf};
 }
 
