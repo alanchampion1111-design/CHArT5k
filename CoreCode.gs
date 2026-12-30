@@ -1068,8 +1068,12 @@ function EmbedGroupResultsChart(
     .setOption('interpolateNulls',true)
     .setOption('legend.position','top')
     .setOption('title',chartTitle)
-    .setOption('vAxis.minValue',perfLimits.min)
-    .setOption('vAxis.maxValue',perfLimits.max)
+    .setOption('vAxis.viewWindowMode', 'explicit')    // Use hard viewWindow bounds (+ former for backwards compatibility):
+    .setOption('vAxis.viewWindow.min', perfLimits.min)
+    .setOption('vAxis.viewWindow.max', perfLimits.max)
+    .setOption('vAxis.minValue', perfLimits.min)
+    .setOption('vAxis.maxValue', perfLimits.max)
+    .setOption('vAxis.direction',perfFormat && perfFormat.includes('#') ? -1 : 1)    // was originally 'Reverse Trend'
     .setOption('treatLabelsAsText',showDates)   // show all dates on chart
     .setOption('isStacked','false')  // performances not aggregated
     .setOption('width',chartWIDTH)
