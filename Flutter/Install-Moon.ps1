@@ -1,0 +1,106 @@
+<#
+.SYNOPSIS
+    D. Deliver Moon App (Flutter) wrapper environment for configuring mobile App (ready to publish on Google Playstore)
+.DESCRIPTION
+    Modelled on A. Activate Star scraper (Puppeteer) on persistent (Ngrok) tunnel 
+      1. Installs JDK, Android (CLI) & Flutter (with Gradle)
+      2. Establishes workspace folder, C:\CHArT5k-Flutter
+      3. Configures Flutter wrapper (from files in GitHub)...
+          a. AndroidManifest.xml (=> .\android\app\src\main\)
+          b. build.gradle.kts (=> .\android\app\)
+          c. chart5k.png (=> .\assets\)
+          d. main.dart (=> .\lib\)
+          e. flutter_launcher_icons.yaml (=> .\)
+      4. Fetches android.keystore & keystore.properties (from GDrive)
+#>
+
+param(
+    [string]$ProjectDir     = "C:\CHArT5k-Flutter",
+    [string]$OrgName        = "com.chart5k",
+    [string]$ProjectName    = "chart5k_moon",
+    [string]$GitHubRepo     = "https://github.com"
+)
+$ErrorActionPreference = "Stop"
+Write-Host "=== D. Deliver Moon App wrapper (Flutter) environment (ready to publish on Google Playstore) ===" -ForegroundColor Cyan
+
+# 1. Install JDK 21, Android CLI tools, and Flutter SDK silently via built-in winget
+Write-Host "`n[1/4] Installing JDK, Android-CLI, and Flutter SDK (with Gradle) toolset dependencies..." -ForegroundColor Yellow
+if (Get-Command "java" -ErrorAction SilentlyContinue) {
+  Write-Host "`nJDK already installed - skipping install" -ForegroundColor Green
+} else {
+  winget install -e --id Microsoft.OpenJDK.21 --accept-package-agreements --accept-source-agreements
+}
+$androidHome = "C:\Android-CLI"
+if (Test-Path "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat") {
+  Write-Host "`nAndroid CLI already installed at $androidHome - skipping install" -ForegroundColor Green
+} else {
+  winget install -e --id Google.AndroidSDK.CommandLineTools --location $androidHome --accept-package-agreements --accept-source-agreements
+  [System.Environment]::SetEnvironmentVariable("ANDROID_HOME", $androidHome, "User")
+}
+if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
+  Write-Host "`nFlutter already installed - checking for updates..." -ForegroundColor Green
+  flutter upgrade
+} else {
+  winget install -e --id Google.Flutter --accept-package-agreements --accept-source-agreements
+}
+# Refresh PATH & ANDROID_HOME in current PowerShell session
+$env:ANDROID_HOME = $androidHome
+$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User") + ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
+# Ensure required Android SDK packages & licenses are accepted for Flutter/Gradle
+yes | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-Null
+& "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+# 2. Create Clean Local Workspace & Sparse-Pull GitHub Flutter/ Folder ---
+Write-Host "`n[2/4] Preparing workspace at $ProjectDir..." -ForegroundColor Yellow
+if (Test-Path $ProjectDir) {
+    Remove-Item -Recurse -Force $ProjectDir
+}
+New-Item -ItemType Directory -Force -Path $ProjectDir | Out-Null
+Set-Location $ProjectDir
+flutter create --org com.chart5k --project-name chart5k_moon .
+flutter pub add flutter_inappwebview
+flutter pub add --dev flutter_launcher_icons
+
+# 3. Download all customized files from Flutter folder of CHArT5k GitHub repo
+Write-Host "`n[3/4] Configure within prepared workspace at $ProjectDir..." -ForegroundColor Yellow
+$ghUser   = "alanchampion1111-design"
+$ghRepo   = "CHArT5k"
+$ghBranch = "main"
+$ghFolder = "Flutter"
+$baseUrl  = (@("https:/", ("raw","githubusercontent","com" -join "."), $ghUser, $ghRepo, $ghBranch, $ghFolder) -join "/")
+$fileMap = @{
+    "main.dart"                  = "lib\main.dart"
+    "AndroidManifest.xml"        = "android\app\src\main\AndroidManifest.xml"
+    "build.gradle.kts"           = "android\app\build.gradle.kts"
+    "flutter_launcher_icons.yaml"= "flutter_launcher_icons.yaml"
+    "chart5k.png"                = "assets\chart5k.png"
+}
+New-Item -ItemType Directory -Force -Path "$ProjectDir\assets" | Out-Null
+New-Item -ItemType Directory -Force -Path "$ProjectDir\android\app\src\main\res\raw" | Out-Null
+foreach ($ghFile in $fileMap.Keys) {
+    $destPath = Join-Path $ProjectDir $fileMap[$ghFile]
+    Invoke-WebRequest -Uri "$baseUrl/$ghFile" -OutFile $destPath -UseBasicParsing
+    Write-Host "Downloaded $ghFile -> $($fileMap[$ghFile])" -ForegroundColor Green
+}
+dart run flutter_launcher_icons  # Generate Android launcher icons from assets\chart5k.png
+
+# 4. Download signing keys from shared GDrive folder (https://drive.google.com/file/d/12UtYW98lTPnY0VTBeynCUjL1PKqQjYuG)
+Write-Host "[4/4] Configuring Android in C:\CHArT5k-AndroidCLI..." -ForegroundColor Yellow
+$driveKeys = @{  # from arch drawing, https://docs.google.com/drawings/d/1MV19udsA0A5_XVSsQrMsOUp-YhM_sITbhVIX29tUk0Y
+    "android.keystore"    = "15DfsuHM3ZuUwm1wk2Gx2RiiXmBbbLkEF" 
+    "keystore.properties" = "1QFW91AH_28ULSb1DzOLY7jhPnYVAQ8eR"
+}
+foreach ($file in $driveKeys.Keys) {
+    $dest = "$ProjectDir\android\$file"
+    try {
+        $resp = Invoke-WebRequest -Uri "https://google.com($driveKeys[$file])" -OutFile $dest -UseBasicParsing -PassThru
+        if ($resp.Headers["Content-Type"] -match "text/html") { throw "Access denied (HTML sign-in returned)" }
+        Write-Host "Downloaded $file -> android\$file" -ForegroundColor Green
+    } catch {
+        Remove-Item $dest -Force -ErrorAction SilentlyContinue
+        Write-Warning "Access denied for $file - check sharing on GDrive (https://google.com)"
+    }
+}
+
+Write-Host "`n=== Install-Moon.ps1 Complete! ===" -ForegroundColor Cyan
+Write-Host "Next: Add your lib\main.dart & signing block in android\app\build.gradle, then run 'flutter build apk --debug'." -ForegroundColor White
