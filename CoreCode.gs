@@ -937,11 +937,13 @@ function CopyGroupResultsToSheet(
  *     @param {number} chartHeight     - The height of the chart
  *     @param {number} chartWidth      - The width of the chart
  *     @param {number} offsetBorder    - The offset border size (in pixels)
+ *     @param {boolean} [excludeHidden=true] - exclude hidden row results?
  */
 function ApplyFormatsOnGroupResultsChart (
   perfSheet,groupPerfsRange,runnersLegend,
   perfChartRow,perfFormat,
-  chartHeight,chartWidth,offsetBorder=cc.offsetBORDER)
+  chartHeight,chartWidth,offsetBorder=cc.offsetBORDER,
+  excludeHidden=true)
 {
   const padFACTOR = 0.05;       // adjust min/max values to encourage "growth"
   const cellHeightSIZE = 21;    // cell height accounts for merged cells on chart
@@ -955,25 +957,34 @@ function ApplyFormatsOnGroupResultsChart (
   perfsRange = groupPerfsRange.offset(1,1,  // Get runners' performances only...
     groupPerfsRange.getNumRows()-1,         // ...ignoring the Date row
     Math.max(1,groupPerfsRange.getNumColumns()-1));     // ...and the runner name column
+  var perfsValues = perfsRange.getValues() || [];  // Values unaffected by formatting
+  var startRow = perfsRange.getRow();
+  var visibleValues = excludeHidden
+    ? perfsValues.filter((_, r) => !perfSheet.isRowHiddenByUser(startRow + r))
+    : perfsValues;
+  var flatPerfs = [];
+  for (var r=0; r<visibleValues.length; r++) {
+    var row = visibleValues[r] || [];
+    for (var c=0; c<row.length; c++) {
+      var x = row[c];
+      if (typeof x === 'number' && !isNaN(x)) {
+        flatPerfs.push(x);
+      } else if (x instanceof Date && !isNaN(x.getTime())) {  // time durations are rep. as fractions of a day
+        var serialDays = (x.getTime()-Date.UTC(1899,11,30))/86400000;     // ms per day (anchored on Dec 30, 1899)
+        serialDays -= x.getTimezoneOffset()/1440;             // local timezone offset is one hour on 1899 dates
+        flatPerfs.push(serialDays);
+      }
+    }
+  }
   var isPercent  = perfFormat && perfFormat.includes('%');
   var isPosition = perfFormat && perfFormat.includes('#');
-  var isTime     = !isPercent && !isPosition;        // elapsed duration, [m]m:ss
-  var flatPerfs = perfsValues.flat().reduce((acc, x) => {
-    if (typeof x === 'number' && !isNaN(x)) {
-      acc.push(x);
-    } else if (x instanceof Date && !isNaN(x.getTime())) {  // time durations are NOT dates - rep. as fractions of a day
-      var serialDays = (x.getTime() - Date.UTC(1899, 11, 30)) / 86400000;    // ms per day (anchored on Dec 30, 1899)
-      serialDays -= x.getTimezoneOffset() / 1440;  // local timezone offset is one hour on 1899 dates
-      acc.push(serialDays);
-    }
-    return acc;
-  }, []);
+  // var isTime     = !isPercent && !isPosition;        // elapsed duration, [m]m:ss
   var fallbackMin = isPercent
     ? 0.25                              // 25%
     : (isPosition ? 1 : 15/1440);       // 1st or 15 mins fast run
   var fallbackMax = isPercent
     ? 1.00                              // 100%
-    : (isPosition ? 500 : 70/1440);     // 250th or 70 mins walk
+    : (isPosition ? 250 : 70/1440);     // 250th or 70 mins walk
   var minPerf = flatPerfs.length
     ? Math.min(...flatPerfs)*(1-padFACTOR)
     : fallbackMin;
@@ -981,7 +992,6 @@ function ApplyFormatsOnGroupResultsChart (
   var maxPerf = flatPerfs.length
     ? Math.max(...flatPerfs)*(1+padFACTOR)
     : fallbackMax;
-  var perfsValues = perfsRange.getValues(); // Values unaffected by formatting
   perfsRange.setNumberFormat(perfFormat);   // Apply the specified format
   groupPerfsRange.offset(0,0,1)             // Assume top date row format is ok,,,,
     .setHorizontalAlignment("center")       // ...align cells to the centre, and
@@ -1025,7 +1035,8 @@ function EmbedGroupResultsChart(
   var perfLimits = ApplyFormatsOnGroupResultsChart(
     perfSheet,groupPerfsRange,runnersLegend,
     perfChartRow,perfFormat,
-    chartHEIGHT,chartWIDTH,cc.offsetBORDER);
+    chartHEIGHT,chartWIDTH,cc.offsetBORDER,
+    excludeHidden);
   if (filterRecentYears === 1)
     chartTitle += ' (past year)';
   else if (filterRecentYears > 0)
@@ -1036,7 +1047,7 @@ function EmbedGroupResultsChart(
     .setValue(chartTitle)   // repeat the chart title in the row above...
     .setFontSize(14)        // ...highlighted above chart (assuming not disabled)
     .setFontWeight('bold');
-  let hiddenStrategy = (excludeHidden)
+  let hiddenStrategy = excludeHidden
     ? Charts.ChartHiddenDimensionStrategy.IGNORE_ROWS
     : Charts.ChartHiddenDimensionStrategy.SHOW_BOTH;
   if (stripIndex) {  // tweak to remove unique index if desired on chart legend
@@ -1073,7 +1084,7 @@ function EmbedGroupResultsChart(
     .setOption('vAxis.viewWindow.max', perfLimits.max)
     .setOption('vAxis.minValue', perfLimits.min)
     .setOption('vAxis.maxValue', perfLimits.max)
-    .setOption('vAxis.direction',perfFormat && perfFormat.includes('#') ? -1 : 1)    // was originally 'Reverse Trend'
+    //.setOption('vAxis.direction',perfFormat && perfFormat.includes('#') ? -1 : 1)  // 'Reverse Trend' fails on line charts
     .setOption('treatLabelsAsText',showDates)   // show all dates on chart
     .setOption('isStacked','false')  // performances not aggregated
     .setOption('width',chartWIDTH)
