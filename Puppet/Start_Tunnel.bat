@@ -3,7 +3,7 @@ title Tunnel
 echo Cleaning up existing ngrok instances...
 taskkill /f /im ngrok.exe >nul 2>&1
 cd C:\CHArT5k-Puppet
-echo Starting ngrok tunnel using config: ngrok-harmless.yml
+echo Starting ngrok tunnel using config: ngrok-<tunnel>.yml
 echo ...from GDrive:\IT Business\Parkrun\CHArT5k-Puppet\ (default on a single IP address)
 ngrok start --all --config ngrok-harmless.yml
 echo Alternative "local" club assignments (who?) where a different yml may operate:
