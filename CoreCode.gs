@@ -1106,6 +1106,7 @@ function ClearDivChartsOnSheet(
   perfSheetName = "Leagues",
   index = 0)
 {
+  const cellHeightSIZE = 21; // Standard Google Sheets row height
   var perfSheet = cv.activeSpreadsheet.getSheetByName(perfSheetName);
   if (!perfSheet)
     try {
@@ -1126,12 +1127,13 @@ function ClearDivChartsOnSheet(
     //    retain same number of rows and columns
     var maxRows = perfSheet.getMaxRows();
     var maxCols = perfSheet.getMaxColumns();
-    perfSheet.getRange(1, 1, maxRows, maxCols).clear({
+    perfSheet.getRange(1,1,maxRows,maxCols).clear({
       contentsOnly: true, // Wipes the values/formulas
       formatOnly: true,   // Wipes fonts, alignments, fills, text direction
       validationsOnly: true, 
       commentsOnly: true
     });
+    perfSheet.setRowHeights(1,maxRows,cellHeightSIZE);    // reset row heights
   }
   return perfSheet;
 }
