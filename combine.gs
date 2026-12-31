@@ -44,7 +44,7 @@ function onOpen(event) {
       "\u00A0".repeat(35)+"Ctrl+Alt+Shift+7",
       'AddNewMember')
     .addItem("Delete existing member"+
-      "\u00A0".repeat(24)+"Ctrl+Alt+Shift+8",
+      "\u00A0".repeat(25)+"Ctrl+Alt+Shift+8",
       'DeleteExistingMember')
     .addItem("Spawn new club or family"+
       "\u00A0".repeat(21)+"Ctrl+Alt+Shift+9",
