@@ -81,11 +81,6 @@ New-Item -ItemType Directory -Force -Path $ProjectDir | Out-Null
 Set-Location $ProjectDir
 flutter create --org com.chart5k --project-name app .
 flutter pub add flutter_inappwebview
-$pluginGradle = "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\flutter_inappwebview_android-1.1.3\android\build.gradle"
-if (Test-Path $pluginGradle) {
-    (Get-Content $pluginGradle -Raw) -replace "proguard-android\.txt", "proguard-android-optimize.txt" |
-        Set-Content $pluginGradle -NoNewline
-}
 # Patch flutter_inappwebview_android for AGP 9.0+ compatibility (replaces deprecated proguard-android.txt)
 $pluginGradle = "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\flutter_inappwebview_android-*\android\build.gradle"
 Get-ChildItem -Path $pluginGradle -ErrorAction SilentlyContinue | ForEach-Object {
