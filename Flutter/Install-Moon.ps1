@@ -17,8 +17,7 @@
 param(
     [string]$ProjectDir     = "C:\CHArT5k-Flutter",
     [string]$OrgName        = "com.chart5k",
-    [string]$ProjectName    = "chart5k",
-    [string]$GitHubRepo     = "https://github.com"
+    [string]$ProjectName    = "chart5k"
 )
 $ErrorActionPreference = "Stop"
 Write-Host "=== D. Deliver Moon App wrapper (Flutter) environment (ready to publish on Google Playstore) ===" -ForegroundColor Cyan
@@ -76,13 +75,13 @@ $fileMap = @{
     "chart5k.png"                = "assets\chart5k.png"
 }
 New-Item -ItemType Directory -Force -Path "$ProjectDir\assets" | Out-Null
-New-Item -ItemType Directory -Force -Path "$ProjectDir\android\app\src\main\res\raw" | Out-Null
 foreach ($ghFile in $fileMap.Keys) {
     $destPath = Join-Path $ProjectDir $fileMap[$ghFile]
     Invoke-WebRequest -Uri "$baseUrl/$ghFile" -OutFile $destPath -UseBasicParsing
     Write-Host "Downloaded $ghFile -> $($fileMap[$ghFile])" -ForegroundColor Green
 }
 (Get-Content "$ProjectDir\pubspec.yaml") -replace "# assets:", "assets:`r`n    - assets/chart5k.png" | Set-Content "$ProjectDir\pubspec.yaml"
+flutter pub get
 dart run flutter_launcher_icons  # Generate Android launcher icons from assets\chart5k.png
 
 # 4. Download signing keys from shared GDrive folder (https://drive.google.com/file/d/12UtYW98lTPnY0VTBeynCUjL1PKqQjYuG)
@@ -109,4 +108,4 @@ foreach ($file in $driveKeys.Keys) {
 }
 
 Write-Host "`n=== Install-Moon.ps1 Complete! ===" -ForegroundColor Cyan
-Write-Host "Next: Add your lib\main.dart & signing block in android\app\build.gradle, then run 'flutter build apk --debug'." -ForegroundColor White
+Write-Host "Next: Run 'flutter build apk --release' and 'flutter build appbundle --release'." -ForegroundColor White
