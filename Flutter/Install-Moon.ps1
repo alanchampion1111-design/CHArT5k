@@ -17,7 +17,7 @@
 param(
     [string]$ProjectDir     = "C:\CHArT5k-Flutter",
     [string]$OrgName        = "com.chart5k",
-    [string]$ProjectName    = "chart5k_moon",
+    [string]$ProjectName    = "chart5k",
     [string]$GitHubRepo     = "https://github.com"
 )
 $ErrorActionPreference = "Stop"
@@ -57,7 +57,7 @@ if (Test-Path $ProjectDir) {
 }
 New-Item -ItemType Directory -Force -Path $ProjectDir | Out-Null
 Set-Location $ProjectDir
-flutter create --org com.chart5k --project-name chart5k_moon .
+flutter create --org com.chart5k --project-name app .
 flutter pub add flutter_inappwebview
 flutter pub add --dev flutter_launcher_icons
 
