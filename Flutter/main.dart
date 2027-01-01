@@ -21,16 +21,37 @@ class _MoonAppScreenState extends State<MoonAppScreen> {
   // InAppWebViewController? _chartsController;
   // InAppWebViewController? _tablesController;
   // Future<void> _openInSheetTab(WebUri uri) async {
-  //  if (uri.toString().contains("viewport=focussed")) {
-  //    setState(() => _currentIndex = 1);
-  //    await _chartsController?.loadUrl(urlRequest: URLRequest(url: uri));
-  //  } else {
-  //    setState(() => _currentIndex = 2);
-  //    await _tablesController?.loadUrl(urlRequest: URLRequest(url: uri));
-  //  }
-}
+  //   if (uri.toString().contains("viewport=focussed")) {
+  //     setState(() => _currentIndex = 1);
+  //     await _chartsController?.loadUrl(urlRequest: URLRequest(url: uri));
+  //   } else {
+  //     setState(() => _currentIndex = 2);
+  //     await _tablesController?.loadUrl(urlRequest: URLRequest(url: uri));
+  //   }
+  // }
   final String appUrl =    // exact deployed CHArT5k Moon Web App URL
       "https://script.google.com/macros/s/AKfycbzGA2ARs2d8ON4xfIOKTMY5WFqE5oyNz5XLhEB_LeIzqj3mKNJdj2P84upsypi6hf96/exec";
+  void _showAboutDialog() {
+    showAboutDialog(
+      context: context,
+      applicationName: "CHArT5k",
+      applicationVersion: "Version 1.0",
+      applicationIcon: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.asset(
+          "assets/chart5k.png",
+          width: 56,
+          height: 56,
+          fit: BoxFit.cover,
+        ),
+      ),
+      children: const [
+        Text(
+          "Personalised parkrun progress, peer comparisons, and recent results navigator.",
+        ),
+      ],
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -44,6 +65,13 @@ class _MoonAppScreenState extends State<MoonAppScreen> {
         }
       },
       child: Scaffold(
+        floatingActionButton: FloatingActionButton.small(
+          onPressed: _showAboutDialog,
+          tooltip: "About CHArT5k",
+          backgroundColor: Colors.amber.shade600.withValues(alpha: 0.9),
+          foregroundColor: Colors.black87,
+          child: const Icon(Icons.info_outline),
+        ),
         body: SafeArea(
           child: InAppWebView(
             initialUrlRequest: URLRequest(url: WebUri(appUrl)),
