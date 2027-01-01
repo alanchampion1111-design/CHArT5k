@@ -82,6 +82,7 @@ foreach ($ghFile in $fileMap.Keys) {
     Invoke-WebRequest -Uri "$baseUrl/$ghFile" -OutFile $destPath -UseBasicParsing
     Write-Host "Downloaded $ghFile -> $($fileMap[$ghFile])" -ForegroundColor Green
 }
+(Get-Content "$ProjectDir\pubspec.yaml") -replace "# assets:", "assets:`r`n    - assets/chart5k.png" | Set-Content "$ProjectDir\pubspec.yaml"
 dart run flutter_launcher_icons  # Generate Android launcher icons from assets\chart5k.png
 
 # 4. Download signing keys from shared GDrive folder (https://drive.google.com/file/d/12UtYW98lTPnY0VTBeynCUjL1PKqQjYuG)
