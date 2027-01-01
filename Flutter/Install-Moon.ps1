@@ -41,6 +41,7 @@ if (Get-Command "git" -ErrorAction SilentlyContinue) {        # Git is required 
 } else {
   winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements
 }
+$env:Path += ";C:\Program Files\Git\cmd"
 if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
   Write-Host "`nFlutter already installed - checking for updates..." -ForegroundColor Green
   flutter upgrade
@@ -49,7 +50,14 @@ if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
 }
 # Refresh PATH & ANDROID_HOME in current PowerShell session
 $env:ANDROID_HOME = $androidHome
-$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User") + ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
+$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+$env:Path += ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
+if (Test-Path "$env:ProgramFiles\Git\cmd") 
+    $env:Path += ";$env:ProgramFiles\Git\cmd"
+} elseif (Test-Path "${env:ProgramFiles(x86)}\Git\cmd") {
+    $env:Path += ";${env:ProgramFiles(x86)}\Git\cmd"
+}
+
 # Ensure required Android SDK 36 packages & licenses are accepted for Flutter 3.50+ / Gradle
 if (-not (Test-Path "$androidHome\platforms\android-36")) {
   1..20 | ForEach-Object { "y" } | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-Null
