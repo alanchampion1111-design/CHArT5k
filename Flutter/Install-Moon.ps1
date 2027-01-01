@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 Write-Host "=== D. Deliver Moon App wrapper (Flutter) environment (ready to publish on Google Playstore) ===" -ForegroundColor Cyan
 
-# 1. Install JDK 21, Android CLI tools, and Flutter SDK silently via built-in winget
+# 1. Install JDK 21, Android CLI tools, and Flutter SDK (with Git & Gradle) silently via built-in winget
 Write-Host "`n[1/4] Installing JDK, Android-CLI, and Flutter SDK (with Gradle) toolset dependencies..." -ForegroundColor Yellow
 if (Get-Command "java" -ErrorAction SilentlyContinue) {
   Write-Host "`nJDK already installed - skipping install" -ForegroundColor Green
@@ -36,28 +36,34 @@ if (Test-Path "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat") {
   winget install -e --id Google.AndroidSDK.CommandLineTools --location $androidHome --accept-package-agreements --accept-source-agreements
   [System.Environment]::SetEnvironmentVariable("ANDROID_HOME", $androidHome, "User")
 }
+$env:ANDROID_HOME = $androidHome
+$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+$env:Path += ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
 if (Get-Command "git" -ErrorAction SilentlyContinue) {        # Git is required by Flutter
   Write-Host "`nGit already installed - skipping install" -ForegroundColor Green
 } else {
-  winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements
+  winget install -e --id Git.Git --source winget --accept-package-agreements --accept-source-agreements
 }
-$env:Path += ";C:\Program Files\Git\cmd"
+# Refresh PATH and verify git.exe is actually available before Flutter runs
+if (-not (Get-Command "git" -ErrorAction SilentlyContinue)) {
+  $gitFallback = @("$env:ProgramFiles\Git\cmd", "${env:ProgramFiles(x86)}\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") |
+      Where-Object { Test-Path "$_\git.exe" } |
+      Select-Object -First 1
+  if ($gitFallback) {
+    $env:Path += ";$gitFallback"
+  } else {
+    throw "Git installation failed or requires a terminal restart before Flutter can run."
+  }
+}
 if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
   Write-Host "`nFlutter already installed - checking for updates..." -ForegroundColor Green
   flutter upgrade
 } else {
   winget install -e --id Google.Flutter --accept-package-agreements --accept-source-agreements
+  if (Test-Path "C:\flutter\bin") {
+    $env:Path += ";C:\flutter\bin"
+  }
 }
-# Refresh PATH & ANDROID_HOME in current PowerShell session
-$env:ANDROID_HOME = $androidHome
-$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-$env:Path += ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
-if (Test-Path "$env:ProgramFiles\Git\cmd") 
-    $env:Path += ";$env:ProgramFiles\Git\cmd"
-} elseif (Test-Path "${env:ProgramFiles(x86)}\Git\cmd") {
-    $env:Path += ";${env:ProgramFiles(x86)}\Git\cmd"
-}
-
 # Ensure required Android SDK 36 packages & licenses are accepted for Flutter 3.50+ / Gradle
 if (-not (Test-Path "$androidHome\platforms\android-36")) {
   1..20 | ForEach-Object { "y" } | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-Null
