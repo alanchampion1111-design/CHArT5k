@@ -1,0 +1,10 @@
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/chart5k.png"
+  adaptive_icon_background: "#FFC107"
+  adaptive_icon_foreground: "assets/chart5k.png"
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/chart5k.png
