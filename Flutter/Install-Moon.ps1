@@ -8,9 +8,10 @@
       3. Configures Flutter wrapper (from files in GitHub)...
           a. AndroidManifest.xml (=> .\android\app\src\main\)
           b. build.gradle.kts (=> .\android\app\)
-          c. chart5k.png (=> .\assets\)
-          d. main.dart (=> .\lib\)
-          e. flutter_launcher_icons.yaml (=> .\)
+          c. gradle.properties (=> .\android\)
+          d. chart5k.png (=> .\assets\)
+          e. main.dart (=> .\lib\)
+          f. flutter_launcher_icons.yaml (=> .\)
       4. Pulls android.keystore & keystore.properties (from GDrive)
 #>
 
@@ -90,11 +91,12 @@ $ghBranch = "main"
 $ghFolder = "Flutter"
 $baseUrl  = (@("https:/", ("raw","githubusercontent","com" -join "."), $ghUser, $ghRepo, $ghBranch, $ghFolder) -join "/")
 $fileMap = @{
-    "main.dart"                  = "lib\main.dart"
-    "AndroidManifest.xml"        = "android\app\src\main\AndroidManifest.xml"
-    "build.gradle.kts"           = "android\app\build.gradle.kts"
-    "flutter_launcher_icons.yaml"= "flutter_launcher_icons.yaml"
-    "chart5k.png"                = "assets\chart5k.png"
+    "main.dart"                   = "lib\main.dart"
+    "AndroidManifest.xml"         = "android\app\src\main\AndroidManifest.xml"
+    "build.gradle.kts"            = "android\app\build.gradle.kts"
+    "gradle.properties"           = "android\gradle.properties"
+    "flutter_launcher_icons.yaml" = "flutter_launcher_icons.yaml"
+    "chart5k.png"                 = "assets\chart5k.png"
 }
 New-Item -ItemType Directory -Force -Path "$ProjectDir\assets" | Out-Null
 foreach ($ghFile in $fileMap.Keys) {
