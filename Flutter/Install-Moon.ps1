@@ -51,6 +51,7 @@ yes | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-
 
 # 2. Create Clean Local Workspace & Sparse-Pull GitHub Flutter/ Folder ---
 Write-Host "`n[2/4] Preparing workspace at $ProjectDir..." -ForegroundColor Yellow
+Set-Location $env:USERPROFILE
 if (Test-Path $ProjectDir) {
     Remove-Item -Recurse -Force $ProjectDir
 }
