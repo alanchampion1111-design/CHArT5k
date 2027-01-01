@@ -92,10 +92,15 @@ $driveKeys = @{  # from arch drawing, https://docs.google.com/drawings/d/1MV19ud
     "keystore.properties" = "1QFW91AH_28ULSb1DzOLY7jhPnYVAQ8eR"
 }
 foreach ($file in $driveKeys.Keys) {
-    $dest = "$ProjectDir\android\$file"
+    $dest      = "$ProjectDir\android\$file"
+    $fileId    = $driveKeys[$file]
+    $driveHost = @("drive", "google", "com") -join "."
+    $uri       = "https://$driveHost/uc?export=download&id=$fileId"
     try {
-        $resp = Invoke-WebRequest -Uri "https://google.com($driveKeys[$file])" -OutFile $dest -UseBasicParsing -PassThru
-        if ($resp.Headers["Content-Type"] -match "text/html") { throw "Access denied (HTML sign-in returned)" }
+        $resp = Invoke-WebRequest -Uri $uri -OutFile $dest -UseBasicParsing -PassThru
+        if ($resp.Headers["Content-Type"] -match "text/html") {
+            throw "Access denied (HTML sign-in returned)"
+        }
         Write-Host "Downloaded $file -> android\$file" -ForegroundColor Green
     } catch {
         Remove-Item $dest -Force -ErrorAction SilentlyContinue
