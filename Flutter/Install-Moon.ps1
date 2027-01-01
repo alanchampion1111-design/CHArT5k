@@ -45,10 +45,11 @@ if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
 # Refresh PATH & ANDROID_HOME in current PowerShell session
 $env:ANDROID_HOME = $androidHome
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User") + ";$androidHome\cmdline-tools\latest\bin;$androidHome\platform-tools"
-# Ensure required Android SDK packages & licenses are accepted for Flutter/Gradle
-# Ensure required Android SDK packages & licenses are accepted for Flutter 3.50+
-1..20 | ForEach-Object { "y" } | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-Null
-& "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+# Ensure required Android SDK 36 packages & licenses are accepted for Flutter 3.50+ / Gradle
+if (-not (Test-Path "$androidHome\platforms\android-36")) {
+  1..20 | ForEach-Object { "y" } | & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" --licenses | Out-Null
+  & "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+}
 
 # 2. Create Clean Local Workspace & Sparse-Pull GitHub Flutter/ Folder ---
 Write-Host "`n[2/4] Preparing workspace at $ProjectDir..." -ForegroundColor Yellow
