@@ -122,8 +122,6 @@ class _MoonAppScreenState extends State<MoonAppScreen> {
                 }
                 return NavigationActionPolicy.CANCEL;
               }
-                return NavigationActionPolicy.CANCEL;
-              }
               if (uri.scheme != "http" && uri.scheme != "https") {
                 return NavigationActionPolicy.CANCEL;
               }
