@@ -3,7 +3,7 @@
     D. Deliver Moon App (Flutter) wrapper environment for configuring mobile App (ready to publish on Google Playstore)
 .DESCRIPTION
     Modelled on A. Activate Star scraper (Puppeteer) on persistent (Ngrok) tunnel 
-      1. Installs JDK, Android (CLI) & Flutter (with Gradle)
+      1. Installs JDK, Android (CLI) & Flutter (with Git & Gradle)
       2. Establishes workspace folder, C:\CHArT5k-Flutter
       3. Configures Flutter wrapper (from files in GitHub)...
           a. AndroidManifest.xml (=> .\android\app\src\main\)
@@ -11,7 +11,7 @@
           c. chart5k.png (=> .\assets\)
           d. main.dart (=> .\lib\)
           e. flutter_launcher_icons.yaml (=> .\)
-      4. Fetches android.keystore & keystore.properties (from GDrive)
+      4. Pulls android.keystore & keystore.properties (from GDrive)
 #>
 
 param(
@@ -35,6 +35,11 @@ if (Test-Path "$androidHome\cmdline-tools\latest\bin\sdkmanager.bat") {
 } else {
   winget install -e --id Google.AndroidSDK.CommandLineTools --location $androidHome --accept-package-agreements --accept-source-agreements
   [System.Environment]::SetEnvironmentVariable("ANDROID_HOME", $androidHome, "User")
+}
+if (Get-Command "git" -ErrorAction SilentlyContinue) {        # Git is required by Flutter
+  Write-Host "`nGit already installed - skipping install" -ForegroundColor Green
+} else {
+  winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements
 }
 if (Get-Command "flutter" -ErrorAction SilentlyContinue) {
   Write-Host "`nFlutter already installed - checking for updates..." -ForegroundColor Green
